@@ -1,5 +1,12 @@
 import 'dart:math' as math;
-import 'dart:ui';
+
+/// Pure-Dart 2D point for domain Bézier geometry (zero `dart:ui` dependency).
+class SlurPoint {
+  final double dx;
+  final double dy;
+
+  const SlurPoint(this.dx, this.dy);
+}
 
 /// Endpoint geometry for a slur or tie attached to a staff note.
 class SlurNoteAnchor {
@@ -31,12 +38,12 @@ class SlurObstacleBox {
 
 /// Solved cubic Bézier geometry for a tapered engraving slur or tie.
 class SlurCubicBezier {
-  final Offset start;
-  final Offset end;
-  final Offset innerControl1;
-  final Offset innerControl2;
-  final Offset outerControl1;
-  final Offset outerControl2;
+  final SlurPoint start;
+  final SlurPoint end;
+  final SlurPoint innerControl1;
+  final SlurPoint innerControl2;
+  final SlurPoint outerControl1;
+  final SlurPoint outerControl2;
   final bool placedAbove;
 
   const SlurCubicBezier({
@@ -50,11 +57,11 @@ class SlurCubicBezier {
   });
 
   /// Evaluates the outer Bézier curve at `t` in `[0.0, 1.0]`.
-  Offset evaluateOuter(double t) {
+  SlurPoint evaluateOuter(double t) {
     final u = 1.0 - t;
     final u2 = u * u;
     final t2 = t * t;
-    return Offset(
+    return SlurPoint(
       (u2 * u * start.dx) +
           (3 * u2 * t * outerControl1.dx) +
           (3 * u * t2 * outerControl2.dx) +
@@ -85,17 +92,17 @@ abstract final class SlurTieBezierSolver {
     final span = math.max(12.0, (end.x - start.x).abs());
     final arch = (span * 0.16).clamp(8.0, 18.0);
 
-    final p0 = Offset(
+    final p0 = SlurPoint(
       start.x + 4.0,
       start.noteheadY + (sign * noteheadClearance),
     );
-    final p3 = Offset(end.x - 4.0, end.noteheadY + (sign * noteheadClearance));
+    final p3 = SlurPoint(end.x - 4.0, end.noteheadY + (sign * noteheadClearance));
     final dx = p3.dx - p0.dx;
 
-    final innerC1 = Offset(p0.dx + dx * 0.28, p0.dy + sign * arch);
-    final innerC2 = Offset(p0.dx + dx * 0.72, p3.dy + sign * arch);
-    final outerC1 = Offset(innerC1.dx, innerC1.dy + sign * thickness);
-    final outerC2 = Offset(innerC2.dx, innerC2.dy + sign * thickness);
+    final innerC1 = SlurPoint(p0.dx + dx * 0.28, p0.dy + sign * arch);
+    final innerC2 = SlurPoint(p0.dx + dx * 0.72, p3.dy + sign * arch);
+    final outerC1 = SlurPoint(innerC1.dx, innerC1.dy + sign * thickness);
+    final outerC2 = SlurPoint(innerC2.dx, innerC2.dy + sign * thickness);
 
     return SlurCubicBezier(
       start: p0,
@@ -133,8 +140,8 @@ abstract final class SlurTieBezierSolver {
         ? math.min(end.noteheadY, end.stemUp ? end.stemTipY : end.noteheadY)
         : math.max(end.noteheadY, end.stemUp ? end.noteheadY : end.stemTipY);
 
-    final p0 = Offset(start.x, startBaseY + sign * noteheadClearance);
-    final p3 = Offset(end.x, endBaseY + sign * noteheadClearance);
+    final p0 = SlurPoint(start.x, startBaseY + sign * noteheadClearance);
+    final p3 = SlurPoint(end.x, endBaseY + sign * noteheadClearance);
     final span = math.max(16.0, (p3.dx - p0.dx).abs());
     final baseArch = (span * 0.18).clamp(10.0, 28.0);
 
@@ -170,18 +177,18 @@ abstract final class SlurTieBezierSolver {
   }
 
   static SlurCubicBezier _buildCandidate({
-    required Offset p0,
-    required Offset p3,
+    required SlurPoint p0,
+    required SlurPoint p3,
     required double sign,
     required double arch,
     required double thickness,
     required bool placedAbove,
   }) {
     final dx = p3.dx - p0.dx;
-    final innerC1 = Offset(p0.dx + dx * 0.25, p0.dy + sign * arch);
-    final innerC2 = Offset(p0.dx + dx * 0.75, p3.dy + sign * arch);
-    final outerC1 = Offset(innerC1.dx, innerC1.dy + sign * thickness);
-    final outerC2 = Offset(innerC2.dx, innerC2.dy + sign * thickness);
+    final innerC1 = SlurPoint(p0.dx + dx * 0.25, p0.dy + sign * arch);
+    final innerC2 = SlurPoint(p0.dx + dx * 0.75, p3.dy + sign * arch);
+    final outerC1 = SlurPoint(innerC1.dx, innerC1.dy + sign * thickness);
+    final outerC2 = SlurPoint(innerC2.dx, innerC2.dy + sign * thickness);
     return SlurCubicBezier(
       start: p0,
       end: p3,
