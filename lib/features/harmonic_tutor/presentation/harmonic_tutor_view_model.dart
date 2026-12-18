@@ -151,6 +151,10 @@ class HarmonicTutorViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
+    if (_session.isDroneActive) {
+      onStopDrone?.call();
+      _session = _session.copyWith(isDroneActive: false);
+    }
     _currentDroneBuffer = null;
     super.dispose();
   }
