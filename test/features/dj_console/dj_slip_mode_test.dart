@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/features/dj_console/domain/dj_deck_entity.dart';
 import 'package:tunner/features/dj_console/domain/dj_loop_and_slip_engine.dart';
@@ -313,6 +314,46 @@ void main() {
       await tester.pump();
       expect(releasedSlot, 1);
     });
+
+    testWidgets(
+      'DjHotCuePadGrid supports keyboard hold and release in Slip Mode (TF-DJ02)',
+      (tester) async {
+        int? heldSlot;
+        int? releasedSlot;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: DjHotCuePadGrid(
+                deckId: 'A',
+                deck: const DjDeckEntity(
+                  deckId: 'A',
+                  isSlipModeActive: true,
+                  hotCues: {1: 2000},
+                ),
+                accentColor: Colors.cyan,
+                onTriggerHotCue: (_) {},
+                onClearHotCue: (_) {},
+                onBeginHotCueHold: (slot) => heldSlot = slot,
+                onEndHotCueHold: (slot) => releasedSlot = slot,
+              ),
+            ),
+          ),
+        );
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(heldSlot, 1);
+        expect(releasedSlot, isNull);
+
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(releasedSlot, 1);
+      },
+    );
 
     testWidgets('DjParallelWaveformPainter renders ghost playhead cleanly', (
       tester,
