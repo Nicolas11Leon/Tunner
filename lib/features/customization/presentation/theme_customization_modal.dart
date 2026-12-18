@@ -105,19 +105,36 @@ class ThemeCustomizationModal extends StatelessWidget {
                 tintCustomAsset: true,
               ),
               label: const Text("Copiar al Portapapeles"),
-              onPressed: () {
-                unawaited(Clipboard.setData(ClipboardData(text: jsonStr)));
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    backgroundColor: palette.cardBackground,
-                    content: Text(
-                      "¡Configuración de '${palette.displayName}' copiada!",
-                      style: TextStyle(color: palette.primaryAccent),
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final navigator = Navigator.of(ctx);
+                try {
+                  await Clipboard.setData(ClipboardData(text: jsonStr));
+                  if (!context.mounted) return;
+                  navigator.pop();
+                  messenger.showSnackBar(
+                    SnackBar(
+                      backgroundColor: palette.cardBackground,
+                      content: Text(
+                        "¡Configuración de '${palette.displayName}' copiada!",
+                        style: TextStyle(color: palette.primaryAccent),
+                      ),
+                      duration: const Duration(seconds: 2),
                     ),
-                    duration: const Duration(seconds: 2),
-                  ),
-                );
+                  );
+                } catch (e) {
+                  if (!context.mounted) return;
+                  messenger.showSnackBar(
+                    SnackBar(
+                      backgroundColor: palette.cardBackground,
+                      content: Text(
+                        "No se pudo copiar al portapapeles ($e). Puedes copiar el JSON manualmente.",
+                        style: TextStyle(color: palette.errorPitchColor),
+                      ),
+                      duration: const Duration(seconds: 3),
+                    ),
+                  );
+                }
               },
             ),
           ],
