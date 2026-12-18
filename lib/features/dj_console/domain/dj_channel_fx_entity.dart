@@ -17,6 +17,37 @@ enum DjDelayDivision {
   static const DjDelayDivision sixteenth = DjDelayDivision.sixteenthBeat;
 }
 
+/// Supported BPM-synced Beat FX algorithms mirroring C11 `TunnerBeatFxType`.
+enum DjBeatFxType {
+  none(0, 'NONE'),
+  echo(1, 'ECHO'),
+  flanger(2, 'FLANGER'),
+  phaser(3, 'PHASER'),
+  gater(4, 'GATER'),
+  vinylBrake(5, 'VINYL BRAKE');
+
+  final int nativeId;
+  final String label;
+  const DjBeatFxType(this.nativeId, this.label);
+}
+
+/// Rhythmic beat divisions for BPM-synced Beat FX (including dotted and triplet).
+enum DjBeatFxDivision {
+  eighthBeat(0.125, '1/8'),
+  quarterBeat(0.25, '1/4'),
+  halfTriplet(1.0 / 3.0, '1/2T'),
+  quarterDotted(0.375, '1/4.'),
+  halfBeat(0.5, '1/2'),
+  halfDotted(0.75, '1/2.'),
+  oneBeat(1.0, '1'),
+  twoBeats(2.0, '2'),
+  fourBeats(4.0, '4');
+
+  final double factor;
+  final String label;
+  const DjBeatFxDivision(this.factor, this.label);
+}
+
 /// Pure Dart immutable representation of channel performance effects (Dual Bipolar Filter & Beat Delay).
 class DjChannelFxEntity {
   /// Bipolar filter position in range [-1.0, 1.0].
@@ -42,6 +73,13 @@ class DjChannelFxEntity {
   final bool isEqBypassed;
   final bool isFilterBypassed;
 
+  /// BPM-synced Beat FX unit state.
+  final DjBeatFxType beatFxType;
+  final bool isBeatFxActive;
+  final DjBeatFxDivision beatFxDivision;
+  final double beatFxDryWet;
+  final double beatFxParam;
+
   const DjChannelFxEntity({
     this.filterPosition = 0.0,
     this.isDelayActive = false,
@@ -51,6 +89,11 @@ class DjChannelFxEntity {
     this.reverbSend = 0.0,
     this.isEqBypassed = false,
     this.isFilterBypassed = false,
+    this.beatFxType = DjBeatFxType.echo,
+    this.isBeatFxActive = false,
+    this.beatFxDivision = DjBeatFxDivision.halfBeat,
+    this.beatFxDryWet = 0.50,
+    this.beatFxParam = 0.45,
   }) : assert(
          filterPosition >= -1.0 && filterPosition <= 1.0,
          'Filter position must be in [-1.0, 1.0]',
@@ -93,6 +136,24 @@ class DjChannelFxEntity {
     return calculateDelaySamples(bpm: bpm, sampleRate: sampleRate);
   }
 
+  /// Period in milliseconds for the active Beat FX division at [bpm].
+  double calculateBeatFxPeriodMs({required double bpm}) {
+    final effectiveBpm = bpm > 0 ? bpm : 120.0;
+    return (60000.0 / effectiveBpm) * beatFxDivision.factor;
+  }
+
+  /// Exact number of samples for the active Beat FX division at [bpm].
+  int calculateBeatFxSamples({required double bpm, int sampleRate = 48000}) {
+    final periodMs = calculateBeatFxPeriodMs(bpm: bpm);
+    return ((periodMs * 0.001) * sampleRate).round().clamp(1, 262143);
+  }
+
+  /// LFO frequency in Hertz synchronized to [bpm] and [beatFxDivision].
+  double calculateBeatFxLfoHz({required double bpm}) {
+    final effectiveBpm = bpm > 0 ? bpm : 120.0;
+    return (effectiveBpm / 60.0) / beatFxDivision.factor;
+  }
+
   DjChannelFxEntity copyWith({
     double? filterPosition,
     bool? isDelayActive,
@@ -102,6 +163,11 @@ class DjChannelFxEntity {
     double? reverbSend,
     bool? isEqBypassed,
     bool? isFilterBypassed,
+    DjBeatFxType? beatFxType,
+    bool? isBeatFxActive,
+    DjBeatFxDivision? beatFxDivision,
+    double? beatFxDryWet,
+    double? beatFxParam,
   }) {
     return DjChannelFxEntity(
       filterPosition: (filterPosition ?? this.filterPosition).clamp(-1.0, 1.0),
@@ -112,6 +178,11 @@ class DjChannelFxEntity {
       reverbSend: (reverbSend ?? this.reverbSend).clamp(0.0, 1.0),
       isEqBypassed: isEqBypassed ?? this.isEqBypassed,
       isFilterBypassed: isFilterBypassed ?? this.isFilterBypassed,
+      beatFxType: beatFxType ?? this.beatFxType,
+      isBeatFxActive: isBeatFxActive ?? this.isBeatFxActive,
+      beatFxDivision: beatFxDivision ?? this.beatFxDivision,
+      beatFxDryWet: (beatFxDryWet ?? this.beatFxDryWet).clamp(0.0, 1.0),
+      beatFxParam: (beatFxParam ?? this.beatFxParam).clamp(0.0, 1.0),
     );
   }
 }

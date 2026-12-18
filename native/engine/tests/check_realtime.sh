@@ -81,6 +81,11 @@ cc -std=c11 -D_GNU_SOURCE -O1 -Wall -Wextra -I"$engine_dir" \
   -lm -ldl -pthread -o "$probe_dir/input_hotswap_test"
 "$probe_dir/input_hotswap_test"
 cc -std=c11 -D_GNU_SOURCE -O1 -Wall -Wextra -I"$engine_dir" \
+  "$engine_dir/tests/beat_fx_test.c" "$engine_dir"/tunner_*.c \
+  -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free,--wrap=pthread_mutex_lock \
+  -lm -ldl -pthread -o "$probe_dir/beat_fx_test"
+"$probe_dir/beat_fx_test"
+cc -std=c11 -D_GNU_SOURCE -O1 -Wall -Wextra -I"$engine_dir" \
   "$engine_dir/tests/dj_stems_isolation_test.c" "$engine_dir"/tunner_*.c \
   -lm -ldl -pthread -o "$probe_dir/dj_stems_isolation_test"
 "$probe_dir/dj_stems_isolation_test"

@@ -93,18 +93,21 @@ class DjVmMixerFxController {
   void syncBpm(String deckId) {
     ctx.orchestrator.syncBpm(deckId);
     ctx.syncDeckPlaybackRate(deckId);
+    ctx.syncDeckEffects(deckId);
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
   void adjustPitch(String deckId, double delta) {
     ctx.orchestrator.adjustPitch(deckId, delta);
     ctx.syncDeckPlaybackRate(deckId);
+    ctx.syncDeckEffects(deckId);
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
   void resetPitch(String deckId) {
     ctx.orchestrator.resetPitch(deckId);
     ctx.syncDeckPlaybackRate(deckId);
+    ctx.syncDeckEffects(deckId);
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
@@ -116,6 +119,7 @@ class DjVmMixerFxController {
     final multiplier = (targetBpm / deck.bpm).clamp(0.5, 2.0);
     ctx.orchestrator.setPitchMultiplier(id, multiplier);
     ctx.syncDeckPlaybackRate(id);
+    ctx.syncDeckEffects(id);
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
@@ -201,6 +205,30 @@ class DjVmMixerFxController {
       feedback: feedback,
       dryWet: dryWet,
     );
+    ctx.syncDeckEffects(deckId);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void toggleBeatFx(String deckId) {
+    ctx.orchestrator.toggleBeatFx(deckId);
+    ctx.syncDeckEffects(deckId);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void setBeatFxType(String deckId, DjBeatFxType type) {
+    ctx.orchestrator.setBeatFxType(deckId, type);
+    ctx.syncDeckEffects(deckId);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void setBeatFxDivision(String deckId, DjBeatFxDivision division) {
+    ctx.orchestrator.setBeatFxDivision(deckId, division);
+    ctx.syncDeckEffects(deckId);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void setBeatFxParams(String deckId, {double? dryWet, double? param}) {
+    ctx.orchestrator.setBeatFxParams(deckId, dryWet: dryWet, param: param);
     ctx.syncDeckEffects(deckId);
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
