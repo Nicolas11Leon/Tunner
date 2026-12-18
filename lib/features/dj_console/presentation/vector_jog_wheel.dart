@@ -11,7 +11,11 @@ class VectorJogWheel extends StatefulWidget {
   final Color accentColor;
   final bool isPlaying;
   final double rotationAngle; // in radians
+  final bool isSlipModeActive;
+  final double? slipRotationAngle; // background ghost angle when slipping
   final ValueChanged<double>? onScratch; // delta radians
+  final VoidCallback? onScratchStart;
+  final VoidCallback? onScratchEnd;
   final VoidCallback? onTap;
   final double diameter;
 
@@ -21,7 +25,11 @@ class VectorJogWheel extends StatefulWidget {
     required this.accentColor,
     required this.isPlaying,
     required this.rotationAngle,
+    this.isSlipModeActive = false,
+    this.slipRotationAngle,
     this.onScratch,
+    this.onScratchStart,
+    this.onScratchEnd,
     this.onTap,
     this.diameter = 160.0,
   });
@@ -39,6 +47,7 @@ class _VectorJogWheelState extends State<VectorJogWheel> {
     final dy = details.localPosition.dy - center.dy;
     _lastAngle = math.atan2(dy, dx);
     _lastPanPos = details.localPosition;
+    widget.onScratchStart?.call();
   }
 
   void _onPanUpdate(DragUpdateDetails details, Offset center) {
@@ -70,6 +79,7 @@ class _VectorJogWheelState extends State<VectorJogWheel> {
   void _onPanEnd(DragEndDetails details) {
     _lastAngle = null;
     _lastPanPos = null;
+    widget.onScratchEnd?.call();
   }
 
   @override
@@ -107,6 +117,7 @@ class _VectorJogWheelState extends State<VectorJogWheel> {
           onPanCancel: () {
             _lastAngle = null;
             _lastPanPos = null;
+            widget.onScratchEnd?.call();
           },
           behavior: HitTestBehavior.opaque,
           child: RepaintBoundary(
@@ -117,6 +128,8 @@ class _VectorJogWheelState extends State<VectorJogWheel> {
                 deckLabel: widget.deckLabel,
                 accentColor: widget.accentColor,
                 rotationAngle: widget.rotationAngle,
+                isSlipModeActive: widget.isSlipModeActive,
+                slipRotationAngle: widget.slipRotationAngle,
                 isPlaying: widget.isPlaying,
                 textLayoutCache: textLayoutCache,
               ),
@@ -133,6 +146,8 @@ class _JogWheelPainter extends CustomPainter {
   final String deckLabel;
   final Color accentColor;
   final double rotationAngle;
+  final bool isSlipModeActive;
+  final double? slipRotationAngle;
   final bool isPlaying;
   final DjTextLayoutCache? textLayoutCache;
 
@@ -141,6 +156,8 @@ class _JogWheelPainter extends CustomPainter {
     required this.deckLabel,
     required this.accentColor,
     required this.rotationAngle,
+    this.isSlipModeActive = false,
+    this.slipRotationAngle,
     required this.isPlaying,
     this.textLayoutCache,
   });
@@ -204,7 +221,28 @@ class _JogWheelPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
     canvas.drawCircle(center, radius * 0.08, spindlePaint);
 
-    // 5. Angular Position Marker (Needle / Strobe notch)
+    // 5. Slip Mode Ghost Marker (if active and diverging)
+    if (isSlipModeActive) {
+      final slipRingPaint = Paint()
+        ..color = tokens.accentWarning.withValues(alpha: 0.45)
+        ..strokeWidth = 2.0
+        ..style = PaintingStyle.stroke;
+      canvas.drawCircle(center, math.max(0.0, radius - 4), slipRingPaint);
+      final ghostAngle = slipRotationAngle;
+      if (ghostAngle != null && ghostAngle.isFinite) {
+        final ghostPaint = Paint()
+          ..color = tokens.accentWarning
+          ..strokeWidth = 2.5
+          ..strokeCap = StrokeCap.round;
+        final gx1 = center.dx + (radius * 0.48) * math.cos(ghostAngle);
+        final gy1 = center.dy + (radius * 0.48) * math.sin(ghostAngle);
+        final gx2 = center.dx + (radius * 0.90) * math.cos(ghostAngle);
+        final gy2 = center.dy + (radius * 0.90) * math.sin(ghostAngle);
+        canvas.drawLine(Offset(gx1, gy1), Offset(gx2, gy2), ghostPaint);
+      }
+    }
+
+    // 6. Angular Position Marker (Needle / Strobe notch)
     final markerPaint = Paint()
       ..color = accentColor
       ..strokeWidth = 3.5
@@ -252,6 +290,8 @@ class _JogWheelPainter extends CustomPainter {
     return oldDelegate.tokens != tokens ||
         oldDelegate.deckLabel != deckLabel ||
         oldDelegate.rotationAngle != rotationAngle ||
+        oldDelegate.isSlipModeActive != isSlipModeActive ||
+        oldDelegate.slipRotationAngle != slipRotationAngle ||
         oldDelegate.isPlaying != isPlaying ||
         oldDelegate.accentColor != accentColor;
   }

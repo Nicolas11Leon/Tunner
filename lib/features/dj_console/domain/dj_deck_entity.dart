@@ -86,6 +86,18 @@ class DjDeckEntity {
   /// Pro Workstation: Slip Mode phantom timeline pointer.
   final bool isSlipModeActive;
   final int slipPositionMs;
+  final bool isScratching;
+
+  /// Whether Slip Mode is actively diverging from the audible playhead.
+  bool get isSlipping =>
+      isSlipModeActive && slipPositionMs != currentPositionMs;
+
+  /// Ghost platter angle in radians when Slip Mode is actively diverging.
+  double? get slipBeatAngle {
+    if (!isSlipping) return null;
+    final beatMs = 60000.0 / effectiveBpm.clamp(20.0, 300.0);
+    return ((slipPositionMs % beatMs) / beatMs) * (2.0 * math.pi);
+  }
 
   const DjDeckEntity({
     required this.deckId,
@@ -122,6 +134,7 @@ class DjDeckEntity {
     this.pitchSemitonesShift = 0,
     this.isSlipModeActive = false,
     this.slipPositionMs = 0,
+    this.isScratching = false,
   });
 
   /// Effective Camelot key after any semitone shift (or pitch shift when Key-Lock is off).
@@ -209,6 +222,7 @@ class DjDeckEntity {
     int? pitchSemitonesShift,
     bool? isSlipModeActive,
     int? slipPositionMs,
+    bool? isScratching,
   }) {
     return DjDeckEntity(
       deckId: deckId,
@@ -246,6 +260,7 @@ class DjDeckEntity {
           .clamp(-6, 6),
       isSlipModeActive: isSlipModeActive ?? this.isSlipModeActive,
       slipPositionMs: slipPositionMs ?? this.slipPositionMs,
+      isScratching: isScratching ?? this.isScratching,
     );
   }
 }
