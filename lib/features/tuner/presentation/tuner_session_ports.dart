@@ -55,7 +55,12 @@ abstract class IScoreEditorSessionPort {
     required List<String> noteNames,
     bool playAudibleFeedback = true,
   });
-  void deleteScoreNote({required int measureIndex, required int startTick});
+  void deleteScoreNote({
+    required int measureIndex,
+    required int startTick,
+    int? voice,
+    int? staff,
+  });
   void undoScoreEdit();
   void redoScoreEdit();
   void addScoreMeasure();

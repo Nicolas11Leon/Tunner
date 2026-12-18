@@ -423,11 +423,18 @@ class TunerScoreWorkspaceController {
     _ctx.notifyListeners();
   }
 
-  void deleteScoreNote({required int measureIndex, required int startTick}) {
+  void deleteScoreNote({
+    required int measureIndex,
+    required int startTick,
+    int? voice,
+    int? staff,
+  }) {
     _ctx.activePackage = _ctx.scoreEditorController.deleteScoreNote(
       activePackage: _ctx.activePackage,
       measureIndex: measureIndex,
       startTick: startTick,
+      voice: voice,
+      staff: staff,
     );
     commitActiveScoreMutation();
     _ctx.notifyListeners();
