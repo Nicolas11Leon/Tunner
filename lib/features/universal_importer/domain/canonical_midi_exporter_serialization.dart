@@ -204,6 +204,10 @@ abstract final class CanonicalMidiSerialization {
     required int targetPpq,
   }) {
     final events = tempoMap.events;
+    if (events.isEmpty) {
+      appendMetaEvent(collector, tempoEvent(0, 500000));
+      return;
+    }
     for (int i = 0; i < events.length; i++) {
       final current = events[i];
       final evTickMidi = (current.tick * targetPpq) ~/ theory.ppq;
@@ -283,16 +287,31 @@ abstract final class CanonicalMidiSerialization {
     int absoluteTick,
     TimeSignature ts,
   ) {
-    int denomPower = 2;
-    if (ts.denominator == 1) denomPower = 0;
-    if (ts.denominator == 2) denomPower = 1;
-    if (ts.denominator == 8) denomPower = 3;
-    if (ts.denominator == 16) denomPower = 4;
-    if (ts.denominator == 32) denomPower = 5;
+    final denomPower = switch (ts.denominator) {
+      1 => 0,
+      2 => 1,
+      4 => 2,
+      8 => 3,
+      16 => 4,
+      32 => 5,
+      64 => 6,
+      _ => 2,
+    };
+    final isCompound =
+        ts.denominator == 8 && ts.numerator >= 6 && ts.numerator % 3 == 0;
+    final clocksPerClick = isCompound ? 36 : 24;
 
     return (
       tick: absoluteTick,
-      data: [0xFF, 0x58, 0x04, ts.numerator, denomPower, 24, 8],
+      data: [
+        0xFF,
+        0x58,
+        0x04,
+        ts.numerator.clamp(1, 255),
+        denomPower,
+        clocksPerClick,
+        8,
+      ],
     );
   }
 

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/core/domain/theory/theory.dart' as theory;
 import 'package:tunner/core/music_domain/instrument_clef.dart';
 import 'package:tunner/features/sheet_music/domain/score_tree.dart';
 import 'package:tunner/features/universal_importer/data/midi_score_parser.dart';
@@ -164,6 +165,62 @@ void main() {
         expect(notes.length, equals(3));
         expect(notes.every((n) => n.isPercussion), isTrue);
         expect(notes.map((n) => n.midiPitch).toList(), equals([36, 38, 42]));
+      },
+    );
+
+    test(
+      'NOTATION-13: preserves mid-score tempo and compound/64th time signature changes for DAWs',
+      () async {
+        final tempoMap = theory.TempoMap.fromEvents([
+          theory.TempoEvent(tick: 0, bpm: 120.0),
+          theory.TempoEvent(tick: theory.ppq * 4, bpm: 90.0),
+        ]);
+        final score = HierarchicalScore(
+          title: 'DAW Tempo & Meter Test',
+          baseBpm: 120,
+          tempoMap: tempoMap,
+          measures: [
+            MeasureEntity(
+              index: 0,
+              timeSignature: TimeSignature.commonTime44,
+              notes: const [
+                HierarchicalNote(
+                  noteName: 'C4',
+                  startTick: 0,
+                  durationTicks: 4,
+                ),
+              ],
+            ),
+            MeasureEntity(
+              index: 1,
+              timeSignature: TimeSignature.compoundTime68,
+              notes: const [
+                HierarchicalNote(
+                  noteName: 'E4',
+                  startTick: 0,
+                  durationTicks: 4,
+                ),
+              ],
+            ),
+          ],
+        );
+
+        final bytes = exporter.exportScore(score: score);
+        expect(bytes.sublist(0, 4), equals([0x4D, 0x54, 0x68, 0x64])); // MThd
+        final parser = MidiScoreParser();
+        final reparsed = await parser.parseScoreData(
+          bytes: bytes,
+          fileName: 'daw_tempo_meter.mid',
+        );
+        expect(reparsed.package.score.measures.length, greaterThanOrEqualTo(2));
+        expect(
+          reparsed.package.score.measures[1].timeSignature.denominator,
+          equals(8),
+        );
+        expect(
+          reparsed.package.score.measures[1].timeSignature.numerator,
+          equals(6),
+        );
       },
     );
   });
