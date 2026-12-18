@@ -6,6 +6,7 @@
 #endif
 
 #include "tunner_audio_engine.h"
+#include "tunner_audio_engine_aec.h"
 #include "tunner_binaural_panner.h"
 #include "tunner_audio_engine_resampler.h"
 #include "tunner_sequencer_internal.h"
@@ -301,6 +302,9 @@ struct TunnerAudioEngine {
     TunnerTrack tracks[TUNNER_ENGINE_MAX_TRACKS];
     TunnerBus buses[TUNNER_ENGINE_MAX_BUSES];
     TunnerPcmRing capture_ring;
+    atomic_int aec_enabled;
+    atomic_int aec_reset_requested;
+    TunnerEngineAecState aec_state;
     atomic_int master_capture_enabled;
     TunnerMasterPcmRing master_capture_ring;
     TunnerPolyNoteVoice poly_voices[TUNNER_ENGINE_MAX_POLY_VOICES];
@@ -336,7 +340,10 @@ struct TunnerAudioEngine {
 #if TUNNER_HAS_MINIAUDIO
     ma_device device;
     int device_initialized;
+    int device_has_capture;
+    int duplex_requested;
     char selected_output_device_id[256];
+    char selected_input_device_id[256];
     char selected_cue_output_device_id[256];
 #endif
 };
@@ -655,6 +662,10 @@ TUNNER_ENGINE_INTERNAL void _tunner_render_internal(
     uint32_t frame_count
 );
 #if TUNNER_HAS_MINIAUDIO
+TUNNER_ENGINE_INTERNAL ma_device_id* _tunner_resolve_capture_device(
+    TunnerAudioEngine* engine,
+    ma_device_id* device_id_out
+);
 TUNNER_ENGINE_INTERNAL void _tunner_ma_duplex_callback(
     ma_device* pDevice,
     void* pOutput,

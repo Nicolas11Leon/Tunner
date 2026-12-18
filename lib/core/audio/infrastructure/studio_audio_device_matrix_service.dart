@@ -173,8 +173,11 @@ class StudioAudioDeviceMatrixService
         _applyMasterGainToOutputs();
       }
 
-      final inputDevices = await _inputEngine.listInputDevices();
       final nativeEng = _nativeAudioEngine;
+      final inputDevices = AudioMatrixHardwareRestore.resolveInputDevices(
+        await _inputEngine.listInputDevices(),
+        nativeEng,
+      );
       final outputDevices = nativeEng != null
           ? nativeEng.listPlaybackDevices()
           : AudioMatrixDefaultDevices.outputs();
@@ -247,6 +250,7 @@ class StudioAudioDeviceMatrixService
     );
 
     await _inputEngine.setInputDevice(deviceId);
+    _nativeAudioEngine?.selectInputDevice(deviceId);
     _matrix = _matrix.copyWith(activeInputDevice: dev);
     _persistState();
     notifyListeners();

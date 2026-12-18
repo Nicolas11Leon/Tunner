@@ -16,6 +16,7 @@ import 'instrument_bandpass_filter.dart';
 import 'pitch_stability_filter.dart';
 import 'package:tunner/core/music_domain/mcleod_pitch_method.dart';
 import 'microphone_calibration_models.dart';
+import 'nlms_adaptive_echo_canceller.dart';
 import 'pcm16_chunk_decoder.dart';
 import 'signal_conditioning_filter.dart';
 import 'tuner_dsp_constants.dart';
@@ -94,6 +95,7 @@ class PitchAnalysisPipeline {
 
   final INativeDspBridge? _bridge;
   final INativeSpectrumWorker? _spectrumWorker;
+  late final NlmsAdaptiveEchoCanceller _aec;
 
   InstrumentAcousticFilterConfig _filterConfig =
       InstrumentAcousticFilterConfig.universal();
@@ -126,6 +128,7 @@ class PitchAnalysisPipeline {
       minClarity: TunerDspConstants.workerMinClarity,
       bridge: _bridge,
     );
+    _aec = NlmsAdaptiveEchoCanceller(bridge: _bridge);
     _multiToneDetector = PolyphonicMultiToneDetector(
       chordRecognizer: _chordRecognizer,
       chromaCalculator: _chromaCalculator,
@@ -157,6 +160,12 @@ class PitchAnalysisPipeline {
 
   /// Indica si el analisis polifonico de acordes esta activo en el pipeline.
   bool get chordRecognitionEnabled => _chordRecognitionEnabled;
+
+  /// Indica si la cancelacion adaptativa de eco (AEC NLMS) esta activa.
+  bool get aecEnabled => _aec.isEnabled;
+
+  /// Ultima estimacion de Echo Return Loss Enhancement (ERLE) en dB.
+  double get aecErleDb => _aec.erleDb;
 
   /// Identidad del buffer deslizante (cambia solo al cambiar capacidad).
   Object get slidingBufferIdentity => _sliding;
@@ -253,6 +262,7 @@ class PitchAnalysisPipeline {
     _toneLock.reset();
     _pitchStability.reset();
     _chordRecognizer.reset();
+    _aec.clearReferenceBuffer();
   }
 
   /// Fija la frecuencia de muestreo efectiva. Si cambia, recalcula la ventana
@@ -268,6 +278,7 @@ class PitchAnalysisPipeline {
     _pitchStability.reset();
     _chordRecognizer.reset();
     _decoder.reset();
+    _aec.reset();
   }
 
   /// Configura la frecuencia de referencia A4 (Hz) para croma, acordes y voces.
@@ -283,6 +294,30 @@ class PitchAnalysisPipeline {
     if (!enabled) {
       _chordRecognizer.reset();
     }
+  }
+
+  /// Habilita o deshabilita la cancelacion adaptativa de eco acustico (AEC NLMS).
+  void setAecEnabled(bool enabled) {
+    _aec.setEnabled(enabled);
+  }
+
+  /// Configura parametros de convergencia y DTD del cancelador adaptativo AEC.
+  void configureAec({double? stepSize, double? dtdThreshold, double? leakage}) {
+    _aec.configure(
+      stepSize: stepSize,
+      dtdThreshold: dtdThreshold,
+      leakage: leakage,
+    );
+  }
+
+  /// Encola muestras de referencia del metronomo o backing track para AEC.
+  void pushAecReferenceSamples(List<double> samples) {
+    _aec.pushReferenceSamples(samples);
+  }
+
+  /// Reinicia los pesos adaptativos y el historial de referencia del AEC.
+  void resetAec() {
+    _aec.reset();
   }
 
   void applyCalibrationProfile(MicrophoneCalibrationProfile profile) {
@@ -319,7 +354,10 @@ class PitchAnalysisPipeline {
 
   /// Procesa un bloque PCM16 little-endian. Devuelve `null` si no hay nada que
   /// reportar (bloque vacio o aun sin muestras suficientes).
-  PitchPipelineOutput? processPcm16(Uint8List bytes) {
+  PitchPipelineOutput? processPcm16(
+    Uint8List bytes, {
+    Float32List? aecReference,
+  }) {
     if (bytes.isEmpty) return null;
 
     // Decodificacion en scratch y acondicionamiento in situ: sin copias.
@@ -332,6 +370,10 @@ class PitchAnalysisPipeline {
       enableDcBlocker: _enableDcBlocker,
       sampleRate: _sampleRate.toDouble(),
     );
+
+    if (_aec.isEnabled) {
+      _aec.processFloat64InPlace(samples, explicitReference: aecReference);
+    }
 
     _bandpass.process(samples);
 

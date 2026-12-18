@@ -447,6 +447,20 @@ external int _nativeGetPlaybackDeviceInfo(
   int maxIdLen,
 );
 
+@Native<Int32 Function()>(symbol: 'tunner_engine_get_capture_device_count')
+external int _nativeGetCaptureDeviceCount();
+
+@Native<Int32 Function(Uint32, Pointer<Utf8>, Uint32, Pointer<Utf8>, Uint32)>(
+  symbol: 'tunner_engine_get_capture_device_info',
+)
+external int _nativeGetCaptureDeviceInfo(
+  int index,
+  Pointer<Utf8> outName,
+  int maxNameLen,
+  Pointer<Utf8> outId,
+  int maxIdLen,
+);
+
 @Native<Int32 Function(Pointer<Void>, Uint32, Uint32)>(
   symbol: 'tunner_engine_reconfigure',
 )
@@ -462,6 +476,23 @@ external int _nativeReconfigure(
 external int _nativeSelectOutputDevice(
   Pointer<Void> engine,
   Pointer<Utf8> deviceId,
+);
+
+@Native<Int32 Function(Pointer<Void>, Pointer<Utf8>)>(
+  symbol: 'tunner_engine_select_input_device',
+)
+external int _nativeSelectInputDevice(
+  Pointer<Void> engine,
+  Pointer<Utf8> deviceId,
+);
+
+@Native<Int32 Function(Pointer<Void>, Pointer<Utf8>, Uint32)>(
+  symbol: 'tunner_engine_get_selected_input_device',
+)
+external int _nativeGetSelectedInputDevice(
+  Pointer<Void> engine,
+  Pointer<Utf8> outId,
+  int maxLen,
 );
 
 @Native<Int32 Function(Pointer<Void>, Uint32, Uint32)>(

@@ -17,7 +17,7 @@ void main(List<String> args) async {
       name: 'tunner_dsp',
       assetName:
           'package:tunner/core/audio/infrastructure/tunner_dsp_native.dart',
-      sources: const ['native/dsp/tunner_dsp.c'],
+      sources: const ['native/dsp/tunner_dsp.c', 'native/dsp/tunner_aec.c'],
       includes: const ['native/dsp'],
       std: 'c99',
       libraries: isWindows ? const [] : const ['m'],
@@ -53,6 +53,7 @@ void main(List<String> args) async {
       assetName: 'features/audio_synthesizer/data/native_audio_engine_ffi.dart',
       sources: const [
         'native/engine/tunner_audio_engine.c',
+        'native/engine/tunner_audio_engine_aec.c',
         'native/engine/tunner_audio_engine_dsp.c',
         'native/engine/tunner_audio_engine_graph.c',
         'native/engine/tunner_audio_engine_mix.c',

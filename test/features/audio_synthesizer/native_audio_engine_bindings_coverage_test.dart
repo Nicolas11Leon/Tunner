@@ -72,6 +72,11 @@ void main() {
       expect(engine.selectCueOutputDevice('cue_headphones'), 0);
       expect(engine.setTrackSourceType(0, 1), 0);
       expect(engine.listPlaybackDevices(), isNotEmpty);
+      expect(engine.listCaptureDevices(), isNotEmpty);
+      expect(engine.getSelectedInputDevice(), 'default');
+      expect(engine.selectInputDevice('default'), 0);
+      expect(engine.selectInputDevice('__missing_input_663__'), lessThan(0));
+      expect(engine.getSelectedInputDevice(), 'default');
 
       engine.dispose();
       engine.dispose();
@@ -79,6 +84,8 @@ void main() {
       expect(engine.nativeEnginePointer, nullptr);
       expect(engine.lookaheadSamples, 0);
       expect(engine.getTrackLoop(0), isFalse);
+      expect(engine.selectInputDevice('default'), -1);
+      expect(engine.getSelectedInputDevice(), 'default');
     });
 
     test(
@@ -105,11 +112,17 @@ void main() {
           expect(engine.sequencerPointer, nullptr);
           expect(engine.reconfigure(sampleRate: 44100, blockSize: 128), -1);
           expect(engine.selectOutputDevice('missing'), -1);
+          expect(engine.selectInputDevice('missing'), -1);
+          expect(engine.getSelectedInputDevice(), 'default');
           expect(engine.selectCueOutputDevice('missing'), -1);
           expect(engine.setTrackSourceType(0, 1), -1);
           expect(
             engine.listPlaybackDevices().map((device) => device.id),
             containsAll(['default_output', 'cue_headphones']),
+          );
+          expect(
+            engine.listCaptureDevices().map((device) => device.id),
+            contains('default'),
           );
         }
       },
