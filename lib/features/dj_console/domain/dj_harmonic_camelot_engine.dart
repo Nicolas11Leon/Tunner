@@ -56,6 +56,23 @@ class CamelotKey {
   };
 }
 
+/// Result of scoring a candidate track against a reference Camelot key.
+class CamelotScoredCandidate<T> {
+  final T item;
+  final String camelotCode;
+  final CamelotCompatibility compatibility;
+  final double score;
+  final int optimalSemitoneShift;
+
+  const CamelotScoredCandidate({
+    required this.item,
+    required this.camelotCode,
+    required this.compatibility,
+    required this.score,
+    required this.optimalSemitoneShift,
+  });
+}
+
 /// Pure Dart harmonic mixing engine implementing the Camelot Wheel (1A-12B)
 /// and Krumhansl-Kessler chromatic key estimation.
 class DjHarmonicCamelotEngine {
@@ -320,6 +337,86 @@ class DjHarmonicCamelotEngine {
     }
 
     return CamelotCompatibility.harmonicClash;
+  }
+
+  /// Returns a normalized harmonic compatibility score in [0.0, 1.0] on the
+  /// Camelot Wheel (1.0 = same key, 0.90 = +/-1 hour, 0.85 = relative A/B,
+  /// 0.75 = +2/+7 energy boost, 0.0 = harmonic clash).
+  static double compatibilityScore(String codeA, String codeB) {
+    switch (analyzeCompatibility(codeA, codeB)) {
+      case CamelotCompatibility.perfectUnison:
+        return 1.0;
+      case CamelotCompatibility.harmonicStep:
+        return 0.90;
+      case CamelotCompatibility.relativeSwitch:
+        return 0.85;
+      case CamelotCompatibility.energyBoost:
+        return 0.75;
+      case CamelotCompatibility.harmonicClash:
+        return 0.0;
+    }
+  }
+
+  /// Returns true when [codeA] and [codeB] are harmonically compatible
+  /// (any relationship other than [CamelotCompatibility.harmonicClash]).
+  static bool isHarmonicMatch(String codeA, String codeB) =>
+      analyzeCompatibility(codeA, codeB) != CamelotCompatibility.harmonicClash;
+
+  /// Scores and sorts [candidates] against [sourceCode] by Camelot compatibility
+  /// score (descending), breaking ties by minimal semitone shift distance.
+  static List<CamelotScoredCandidate<T>> scoreAndSortCandidates<T>({
+    required String sourceCode,
+    required List<T> candidates,
+    required String Function(T item) keyOf,
+    bool includeClashes = true,
+  }) {
+    final scored = <CamelotScoredCandidate<T>>[];
+    for (final item in candidates) {
+      final candidateKey = keyOf(item);
+      final compatibility = analyzeCompatibility(sourceCode, candidateKey);
+      if (!includeClashes &&
+          compatibility == CamelotCompatibility.harmonicClash) {
+        continue;
+      }
+      scored.add(
+        CamelotScoredCandidate<T>(
+          item: item,
+          camelotCode: candidateKey,
+          compatibility: compatibility,
+          score: compatibilityScore(sourceCode, candidateKey),
+          optimalSemitoneShift: calculateOptimalSemitoneShift(
+            candidateKey,
+            sourceCode,
+          ),
+        ),
+      );
+    }
+
+    scored.sort((a, b) {
+      final byScore = b.score.compareTo(a.score);
+      if (byScore != 0) return byScore;
+      return a.optimalSemitoneShift.abs().compareTo(
+        b.optimalSemitoneShift.abs(),
+      );
+    });
+    return scored;
+  }
+
+  /// Selects the highest-scoring Camelot candidate for [sourceCode], or `null`
+  /// when no eligible candidate exists.
+  static CamelotScoredCandidate<T>? selectBestCandidate<T>({
+    required String sourceCode,
+    required List<T> candidates,
+    required String Function(T item) keyOf,
+    bool includeClashes = true,
+  }) {
+    final ranked = scoreAndSortCandidates<T>(
+      sourceCode: sourceCode,
+      candidates: candidates,
+      keyOf: keyOf,
+      includeClashes: includeClashes,
+    );
+    return ranked.isEmpty ? null : ranked.first;
   }
 
   /// Computes the minimal semitone shift in [-6, +6] needed to align [sourceCode]
