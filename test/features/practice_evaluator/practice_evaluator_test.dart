@@ -258,5 +258,17 @@ void main() {
         expect(session2Report.trendAnalysisText, contains('Progreso notable'));
       },
     );
+
+    test(
+      'PracticeReportEntity.fromJson uses epoch sentinel when timestamp is unreadable (TF-EV01)',
+      () {
+        final parsed = PracticeReportEntity.fromJson({
+          'songTitle': 'Historica',
+          'timestamp': 'not-a-valid-date',
+        });
+
+        expect(parsed.timestamp.millisecondsSinceEpoch, 0);
+      },
+    );
   });
 }
