@@ -327,6 +327,7 @@ class TunerScoreWorkspaceController {
     _ctx.countInBeat = 0;
     _ctx.currentSubTick = -1;
     _ctx.currentMeasureIndex = 0;
+    _ctx.selectedScoreNoteIndex = null;
     _ctx.measureHistory.clear();
     _ctx.lastEvaluatedNote = null;
     _ctx.activeEvaluations.clear();
