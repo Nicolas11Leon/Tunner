@@ -1,5 +1,6 @@
-import '../../domain/dj_track_analysis_cache.dart';
 import '../../domain/dj_beatgrid.dart';
+import '../../domain/dj_jog_wheel_physics.dart';
+import '../../domain/dj_track_analysis_cache.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
@@ -128,6 +129,16 @@ class DjVmContext {
   DjAction? momentaryLitAction;
   double rotationAngleA = 0.0;
   double rotationAngleB = 0.0;
+  DjJogMode jogMode = DjJogMode.vinyl;
+  double jogTorque = DjJogWheelPhysics.defaultTorque;
+  double jogSensitivity = DjJogWheelPhysics.defaultSensitivity;
+  final DjJogDeckState jogStateA = DjJogDeckState();
+  final DjJogDeckState jogStateB = DjJogDeckState();
+  final Future<double> Function()? loadJogSensitivity;
+  final Future<void> Function(double sensitivity)? onJogSensitivityChanged;
+
+  DjJogDeckState jogStateFor(String deckId) =>
+      normalizeDeckId(deckId) == 'A' ? jogStateA : jogStateB;
   bool isDisposed = false;
   bool isUiTelemetryVisible = true;
   Uint8List? lastRecordedWavBytes;
@@ -182,8 +193,14 @@ class DjVmContext {
     StudioFileSystemRepository? fileSystemRepository,
     IPlatformFileGateway? fileGateway,
     IDjConsoleBlueprintStorageService? blueprintStorageService,
+    double initialJogSensitivity = DjJogWheelPhysics.defaultSensitivity,
+    this.loadJogSensitivity,
+    this.onJogSensitivityChanged,
     this.logger = const NoOpStudioLogger(),
-  }) : orchestrator = orchestrator ?? DjPerformanceOrchestrator(),
+  }) : jogSensitivity = DjJogWheelPhysics.clampSensitivity(
+         initialJogSensitivity,
+       ),
+       orchestrator = orchestrator ?? DjPerformanceOrchestrator(),
        hotCueStore = hotCueStore ?? const NoOpDjHotCueStore(),
        trackCache = trackCache ?? const NoOpDjTrackAnalysisCache(),
        persistenceService =
@@ -267,6 +284,8 @@ class DjVmContext {
   bool get hasActiveTickerWork =>
       deckA.isPlaying ||
       deckB.isPlaying ||
+      jogStateA.isCoasting ||
+      jogStateB.isCoasting ||
       recorder.isRecording ||
       orchestrator.automix.isActive;
 

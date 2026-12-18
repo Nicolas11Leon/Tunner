@@ -409,6 +409,12 @@ class DjWorkstationDeckPanel {
                     accentColor: accentColor,
                     isPlaying: liveDeck.isPlaying,
                     rotationAngle: liveAngle,
+                    jogMode: ctrl.viewModel.jogMode,
+                    onTouchStart: () => ctrl.viewModel.beginJogTouch(deckId),
+                    onTouchEnd: (vel) => ctrl.viewModel.endJogTouch(
+                      deckId,
+                      angularVelocity: vel,
+                    ),
                     onScratch: (delta) =>
                         ctrl.viewModel.scratchDeck(deckId, delta),
                     onTap: () => ctrl.viewModel.togglePlay(deckId),

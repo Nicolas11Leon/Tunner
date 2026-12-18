@@ -276,6 +276,10 @@ extension _DjConsoleModalDecks on _DjConsoleModalState {
                 accentColor: accentColor,
                 isPlaying: deck.isPlaying,
                 rotationAngle: rotationAngle,
+                jogMode: vm.jogMode,
+                onTouchStart: () => vm.beginJogTouch(deckId),
+                onTouchEnd: (vel) =>
+                    vm.endJogTouch(deckId, angularVelocity: vel),
                 onScratch: (delta) => vm.scratchDeck(deckId, delta),
                 onTap: () => vm.togglePlay(deckId),
               ),

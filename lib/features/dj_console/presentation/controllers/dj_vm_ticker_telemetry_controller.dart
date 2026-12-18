@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import '../../domain/dj_deck_entity.dart';
+import '../../domain/dj_jog_wheel_physics.dart';
 import 'dj_vm_context.dart';
 
 class DjVmTickerTelemetryController {
@@ -13,45 +14,84 @@ class DjVmTickerTelemetryController {
     final profile = await ctx.persistenceService.loadActiveProfile();
     if (ctx.isDisposed) return;
     ctx.orchestrator.setKeymapProfile(profile);
+    final loadSensitivity = ctx.loadJogSensitivity;
+    if (loadSensitivity != null) {
+      final loaded = await loadSensitivity();
+      if (ctx.isDisposed) return;
+      ctx.jogSensitivity = DjJogWheelPhysics.clampSensitivity(loaded);
+    }
     ctx.notifyListeners();
   }
 
+  bool _stepDeckTick(String deckId) {
+    final isDeckA = deckId == 'A';
+    final deck = isDeckA ? ctx.deckA : ctx.deckB;
+    final jogState = isDeckA ? ctx.jogStateA : ctx.jogStateB;
+
+    if (jogState.isCoasting) {
+      final step = DjJogWheelPhysics.stepInertia(
+        state: jogState,
+        mode: ctx.jogMode,
+        torque: ctx.jogTorque,
+        dtSeconds: 0.033,
+      );
+      if (isDeckA) {
+        ctx.rotationAngleA += step.deltaRadians;
+      } else {
+        ctx.rotationAngleB += step.deltaRadians;
+      }
+      if (step.deltaRadians != 0.0) {
+        final scrubMs = (step.deltaRadians * DjJogWheelPhysics.scrubMsPerRadian)
+            .round();
+        final newPos = (deck.currentPositionMs + scrubMs).clamp(
+          0,
+          deck.durationMs,
+        );
+        ctx.orchestrator.seekDeckPlayback(deckId, newPos);
+        unawaited(
+          ctx.deckAudioPlayer.seekDeck(deckId, Duration(milliseconds: newPos)),
+        );
+      }
+      if (step.settled) {
+        ctx.syncDeckPlaybackRate(deckId);
+        ctx.syncTickerLifecycle();
+      }
+      return true;
+    }
+
+    if (deck.isPlaying &&
+        !(jogState.isTouching && ctx.jogMode == DjJogMode.vinyl)) {
+      final prevPos = deck.currentPositionMs;
+      final angleDelta = (deck.effectiveBpm / 60.0) * 0.15;
+      if (isDeckA) {
+        ctx.rotationAngleA += angleDelta;
+      } else {
+        ctx.rotationAngleB += angleDelta;
+      }
+      ctx.orchestrator.advanceDeckPlayback(deckId, 33);
+      final updatedDeck = isDeckA ? ctx.deckA : ctx.deckB;
+      if (updatedDeck.isLoopActive &&
+          !ctx.nativeLoopRegions.contains(deckId) &&
+          updatedDeck.currentPositionMs < prevPos) {
+        unawaited(
+          ctx.deckAudioPlayer.seekDeck(
+            deckId,
+            Duration(milliseconds: updatedDeck.loopStartMs),
+          ),
+        );
+      }
+      return true;
+    }
+
+    return false;
+  }
+
   void startTicker() {
-    // 30 Hz timer to advance jog wheel angle and playback progress deterministically
+    // 30 Hz timer to advance jog wheel angle, inertia decay, and playback progress
     ctx.playbackTicker = Timer.periodic(const Duration(milliseconds: 33), (_) {
       bool changed = false;
-      if (ctx.deckA.isPlaying) {
-        final prevPos = ctx.deckA.currentPositionMs;
-        ctx.rotationAngleA += (ctx.deckA.effectiveBpm / 60.0) * 0.15;
-        ctx.orchestrator.advanceDeckPlayback('A', 33);
-        if (ctx.deckA.isLoopActive &&
-            !ctx.nativeLoopRegions.contains('A') &&
-            ctx.deckA.currentPositionMs < prevPos) {
-          unawaited(
-            ctx.deckAudioPlayer.seekDeck(
-              'A',
-              Duration(milliseconds: ctx.deckA.loopStartMs),
-            ),
-          );
-        }
-        changed = true;
-      }
-      if (ctx.deckB.isPlaying) {
-        final prevPos = ctx.deckB.currentPositionMs;
-        ctx.rotationAngleB += (ctx.deckB.effectiveBpm / 60.0) * 0.15;
-        ctx.orchestrator.advanceDeckPlayback('B', 33);
-        if (ctx.deckB.isLoopActive &&
-            !ctx.nativeLoopRegions.contains('B') &&
-            ctx.deckB.currentPositionMs < prevPos) {
-          unawaited(
-            ctx.deckAudioPlayer.seekDeck(
-              'B',
-              Duration(milliseconds: ctx.deckB.loopStartMs),
-            ),
-          );
-        }
-        changed = true;
-      }
+      if (_stepDeckTick('A')) changed = true;
+      if (_stepDeckTick('B')) changed = true;
       if (ctx.orchestrator.automix.isActive) {
         ctx.orchestrator.advanceAutomix(33);
         ctx.syncAudioVolumes();
