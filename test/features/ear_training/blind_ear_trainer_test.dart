@@ -157,5 +157,22 @@ void main() {
       expect(engine.currentStreak, equals(0));
       expect(engine.totalScore, equals(0));
     });
+
+    test(
+      'EarTrainingQuestion.fromJson reconstructs target frequency and valid options when missing (TF-OI01)',
+      () {
+        final question = EarTrainingQuestion.fromJson({
+          'id': 'q_missing',
+          'baseNoteName': 'La4',
+          'baseFrequencyHz': 440.0,
+          'targetInterval': MusicalInterval.perfectFifth.name,
+          'isAscending': true,
+        });
+
+        expect(question.targetFrequencyHz, greaterThan(650.0));
+        expect(question.options, contains(MusicalInterval.perfectFifth));
+        expect(question.correctInterval, MusicalInterval.perfectFifth);
+      },
+    );
   });
 }
