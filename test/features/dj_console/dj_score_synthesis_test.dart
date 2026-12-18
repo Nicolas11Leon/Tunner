@@ -1,6 +1,9 @@
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 import 'package:tunner/features/dj_console/data/dj_audio_processor.dart';
+import 'package:tunner/features/dj_console/domain/dj_track_synthesizer.dart';
 import 'package:tunner/features/dj_console/presentation/dj_console_view_model.dart';
 import 'package:tunner/features/dj_console/presentation/dj_track_loader_modal.dart';
 import 'package:tunner/features/song_library/data/song_decomposer_service.dart';
@@ -140,6 +143,53 @@ void main() {
         expect(vm.waveformA.isNotEmpty, isTrue);
 
         vm.dispose();
+      },
+    );
+
+    test(
+      'Synthesizes full score duration when durationMs is omitted (TF-DJ05)',
+      () {
+        final longScoreSong = SongPackage(
+          id: 'long_44_elisa_test',
+          title: 'Para Elisa 4/4',
+          composer: 'Tester',
+          genre: MusicGenre.classical,
+          difficulty: SongDifficulty.beginner,
+          defaultBpm: 120,
+          tracks: const [],
+          score: HierarchicalScore(
+            title: 'Para Elisa 4/4',
+            baseBpm: 120,
+            measures: List.generate(
+              10,
+              (index) => MeasureEntity(
+                index: index,
+                timeSignature: TimeSignature.commonTime44,
+                notes: [
+                  HierarchicalNote.note(
+                    startTick: 0,
+                    durationTicks: 16,
+                    noteName: 'La4',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        final expectedMs = DjTrackSynthesizer.resolveFullSongDurationMs(
+          longScoreSong,
+        );
+        expect(expectedMs, 20000);
+
+        final fullSamples = processor.synthesizeSongPackageTrack(
+          longScoreSong,
+          deckId: 'A',
+        );
+        expect(
+          fullSamples.length,
+          (processor.sampleRate * (expectedMs / 1000.0)).round(),
+        );
       },
     );
   });

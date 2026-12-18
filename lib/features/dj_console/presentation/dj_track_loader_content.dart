@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
 
 import '../../../core/design_system/studio_design_system.dart';
+import '../domain/dj_track_synthesizer.dart';
 import 'dj_console_view_model.dart';
 
 class DjStudioPresetTrack {
@@ -423,7 +424,7 @@ class _DjTrackLoaderContentState extends State<DjTrackLoaderContent> {
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        '${song.composer} • ${song.genre.name.toUpperCase()}',
+                                        '${song.composer} • ${song.genre.name.toUpperCase()} • ${song.initialTimeSignature.numerator}/${song.initialTimeSignature.denominator} • ${(DjTrackSynthesizer.resolveFullSongDurationMs(song) / 1000).round()} s (${song.score.measures.isNotEmpty ? 'Obra completa' : 'Extracto 16 s'})',
                                         style: TextStyle(
                                           color: tokens.textMuted,
                                           fontSize: 10,
