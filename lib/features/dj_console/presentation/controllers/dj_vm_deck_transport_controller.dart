@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import '../../domain/dj_fader_law.dart';
 import '../../domain/dj_action.dart';
+import '../../domain/dj_jog_wheel_physics.dart';
 import '../../domain/dj_keymap_profile_entity.dart';
 import '../../domain/dj_skin_zone_entity.dart';
 import 'dj_vm_context.dart';
@@ -25,6 +26,71 @@ class DjVmDeckTransportController {
     unawaited(
       ctx.deckAudioPlayer.seekDeck(deckId, Duration(milliseconds: positionMs)),
     );
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void setJogMode(DjJogMode mode) {
+    if (ctx.jogMode == mode) return;
+    ctx.jogMode = mode;
+    ctx.jogStateA.reset();
+    ctx.jogStateB.reset();
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void setJogTorque(double torque) {
+    final clamped = DjJogWheelPhysics.clampTorque(torque);
+    if (ctx.jogTorque == clamped) return;
+    ctx.jogTorque = clamped;
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void setJogSensitivity(double sensitivity) {
+    final clamped = DjJogWheelPhysics.clampSensitivity(sensitivity);
+    if (ctx.jogSensitivity == clamped) return;
+    ctx.jogSensitivity = clamped;
+    final persist = ctx.onJogSensitivityChanged;
+    if (persist != null) {
+      unawaited(persist(clamped));
+    }
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void beginJogTouch(String deckId) {
+    final normalized = ctx.normalizeDeckId(deckId);
+    final isDeckA = normalized == 'A';
+    final deck = isDeckA ? ctx.deckA : ctx.deckB;
+    final state = ctx.jogStateFor(normalized);
+    DjJogWheelPhysics.beginTouch(
+      state,
+      mode: ctx.jogMode,
+      isPlaying: deck.isPlaying,
+    );
+    if (state.heldPlaybackOnTouch) {
+      unawaited(ctx.deckAudioPlayer.pauseDeck(normalized));
+    }
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void endJogTouch(String deckId, {double angularVelocity = 0.0}) {
+    final normalized = ctx.normalizeDeckId(deckId);
+    final isDeckA = normalized == 'A';
+    final deck = isDeckA ? ctx.deckA : ctx.deckB;
+    final state = ctx.jogStateFor(normalized);
+    final wasHolding = state.heldPlaybackOnTouch;
+
+    DjJogWheelPhysics.endTouch(
+      state,
+      releaseAngularVelocityRadPerSec: angularVelocity,
+      mode: ctx.jogMode,
+      sensitivity: ctx.jogSensitivity,
+    );
+
+    if (wasHolding && deck.isPlaying) {
+      unawaited(ctx.deckAudioPlayer.playDeck(normalized));
+    }
+    if (!state.isCoasting) {
+      ctx.syncDeckPlaybackRate(normalized);
+    }
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
@@ -68,8 +134,18 @@ class DjVmDeckTransportController {
   }
 
   void scratchDeck(String deckId, double deltaRadians) {
-    final id = ctx.normalizeDeckId(deckId);
-    final isDeckA = id == 'A';
+    final scaledDelta = DjJogWheelPhysics.scaleDelta(
+      deltaRadians,
+      sensitivity: ctx.jogSensitivity,
+    );
+    applyJogDelta(deckId, scaledDelta);
+  }
+
+  /// Applies an already-scaled angular displacement [deltaRadians] to [deckId],
+  /// updating platter angle, track position (nudge or scrub), and playback rate.
+  void applyJogDelta(String deckId, double deltaRadians) {
+    final normalized = ctx.normalizeDeckId(deckId);
+    final isDeckA = normalized == 'A';
 
     // 1. Desplazamiento angular visual continuo
     if (isDeckA) {
@@ -81,10 +157,10 @@ class DjVmDeckTransportController {
     // 2. Rebobinado / Avance temporal: Nudge fino en micropulsos (<=0.6 rad) y Scrub continuo en giros
     var deck = isDeckA ? ctx.deckA : ctx.deckB;
     if (!deck.isScratching) {
-      ctx.orchestrator.beginScratch(id);
+      ctx.orchestrator.beginScratch(normalized);
       deck = isDeckA ? ctx.deckA : ctx.deckB;
     }
-    if (deltaRadians.abs() <= 0.6) {
+    if (deltaRadians.abs() <= DjJogWheelPhysics.nudgeThresholdRadians) {
       ctx.orchestrator.executeAction(
         deltaRadians > 0
             ? (isDeckA
@@ -95,40 +171,43 @@ class DjVmDeckTransportController {
                   : DjAction.deckBNudgeBackward),
       );
     } else {
-      final scrubMs = (deltaRadians * 800.0).round();
+      final scrubMs = (deltaRadians * DjJogWheelPhysics.scrubMsPerRadian)
+          .round();
       final newPos = (deck.currentPositionMs + scrubMs).clamp(
         0,
         deck.durationMs,
       );
-      ctx.orchestrator.seekDeckPlayback(id, newPos);
+      ctx.orchestrator.seekDeckPlayback(normalized, newPos);
     }
 
     final updatedDeck = isDeckA ? ctx.deckA : ctx.deckB;
     unawaited(
       ctx.deckAudioPlayer.seekDeck(
-        id,
+        normalized,
         Duration(milliseconds: updatedDeck.currentPositionMs),
       ),
     );
 
-    // 3. Modulación táctil de velocidad de reproducción (scrub audio)
-    final scrubRate = (deck.pitchMultiplier + (deltaRadians * 2.0)).clamp(
-      0.2,
-      3.0,
+    // 3. Modulación táctil de velocidad de reproducción (scrub / pitch-bend)
+    final scrubRate = DjJogWheelPhysics.computePlaybackRate(
+      basePitchMultiplier: deck.pitchMultiplier,
+      deltaRadians: deltaRadians,
+      mode: ctx.jogMode,
+      isPlaying: deck.isPlaying,
     );
-    unawaited(ctx.deckAudioPlayer.setDeckPlaybackRate(id, scrubRate));
+    unawaited(ctx.deckAudioPlayer.setDeckPlaybackRate(normalized, scrubRate));
 
     if (isDeckA) {
       ctx.scratchTimerA?.cancel();
       ctx.scratchTimerA = Timer(const Duration(milliseconds: 140), () {
-        if (!ctx.isDisposed) {
+        if (!ctx.isDisposed && !ctx.jogStateA.isCoasting) {
           endScratch('A');
         }
       });
     } else {
       ctx.scratchTimerB?.cancel();
       ctx.scratchTimerB = Timer(const Duration(milliseconds: 140), () {
-        if (!ctx.isDisposed) {
+        if (!ctx.isDisposed && !ctx.jogStateB.isCoasting) {
           endScratch('B');
         }
       });

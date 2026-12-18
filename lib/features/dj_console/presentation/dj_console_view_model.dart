@@ -27,6 +27,7 @@ import '../domain/dj_deck_entity.dart';
 import '../domain/dj_hot_cue_bank.dart';
 import '../domain/dj_harmonic_camelot_engine.dart';
 import '../domain/dj_hardware_skin_entity.dart';
+import '../domain/dj_jog_wheel_physics.dart';
 import '../domain/dj_keymap_profile_entity.dart';
 import '../domain/dj_live_mix_recorder_entity.dart';
 import '../domain/dj_midi_input_service.dart';
@@ -76,6 +77,9 @@ class DjConsoleViewModel extends ChangeNotifier {
     StudioFileSystemRepository? fileSystemRepository,
     IPlatformFileGateway? fileGateway,
     IDjConsoleBlueprintStorageService? blueprintStorageService,
+    double initialJogSensitivity = DjJogWheelPhysics.defaultSensitivity,
+    Future<double> Function()? loadJogSensitivity,
+    Future<void> Function(double sensitivity)? onJogSensitivityChanged,
     IDjMidiDevicePort? midiDevicePort,
     IDjMidiProfilePersistenceService? midiPersistenceService,
     DjMidiInputService? midiInputService,
@@ -94,6 +98,9 @@ class DjConsoleViewModel extends ChangeNotifier {
          fileSystemRepository: fileSystemRepository,
          fileGateway: fileGateway,
          blueprintStorageService: blueprintStorageService,
+         initialJogSensitivity: initialJogSensitivity,
+         loadJogSensitivity: loadJogSensitivity,
+         onJogSensitivityChanged: onJogSensitivityChanged,
          logger: logger,
        ) {
     _hotCues = DjVmHotCueController(_ctx);
@@ -182,6 +189,13 @@ class DjConsoleViewModel extends ChangeNotifier {
   double get masterVolume => _ctx.masterVolume;
   double get rotationAngleA => _ctx.rotationAngleA;
   double get rotationAngleB => _ctx.rotationAngleB;
+  DjJogMode get jogMode => _ctx.jogMode;
+  double get jogTorque => _ctx.jogTorque;
+  double get jogSensitivity => _ctx.jogSensitivity;
+  bool isJogTouching(String deckId) => _ctx.jogStateFor(deckId).isTouching;
+  bool isJogCoasting(String deckId) => _ctx.jogStateFor(deckId).isCoasting;
+  double jogAngularVelocity(String deckId) =>
+      _ctx.jogStateFor(deckId).angularVelocityRadPerSec;
   Uint8List? get lastRecordedWavBytes => _ctx.lastRecordedWavBytes;
   String? get lastRecordedCueSheet => _ctx.lastRecordedCueSheet;
   double getVuLevel(String deckId) => _ctx.getVuLevel(deckId);
@@ -409,6 +423,13 @@ class DjConsoleViewModel extends ChangeNotifier {
       _deckTransport.setDeckVolume(deckId, volume);
   void seekDeck(String deckId, int positionMs) =>
       _deckTransport.seekDeck(deckId, positionMs);
+  void setJogMode(DjJogMode mode) => _deckTransport.setJogMode(mode);
+  void setJogTorque(double torque) => _deckTransport.setJogTorque(torque);
+  void setJogSensitivity(double sensitivity) =>
+      _deckTransport.setJogSensitivity(sensitivity);
+  void beginJogTouch(String deckId) => _deckTransport.beginJogTouch(deckId);
+  void endJogTouch(String deckId, {double angularVelocity = 0.0}) =>
+      _deckTransport.endJogTouch(deckId, angularVelocity: angularVelocity);
   void beginScratch(String deckId) => _deckTransport.beginScratch(deckId);
   void endScratch(String deckId) => _deckTransport.endScratch(deckId);
   void scratchDeck(String deckId, double deltaRadians) =>
