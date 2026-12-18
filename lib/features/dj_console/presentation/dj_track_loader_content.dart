@@ -38,6 +38,8 @@ class DjTrackLoaderContent extends StatefulWidget {
   final VoidCallback onStopPreview;
   final VoidCallback onImportLocalFile;
   final VoidCallback onLoadManualPath;
+  final String? loadErrorMessage;
+  final VoidCallback? onRetryLoad;
 
   const DjTrackLoaderContent({
     super.key,
@@ -54,6 +56,8 @@ class DjTrackLoaderContent extends StatefulWidget {
     required this.onStopPreview,
     required this.onImportLocalFile,
     required this.onLoadManualPath,
+    this.loadErrorMessage,
+    this.onRetryLoad,
   });
 
   @override
@@ -615,6 +619,49 @@ class _DjTrackLoaderContentState extends State<DjTrackLoaderContent> {
                           ),
                         ],
                       ),
+                      if (widget.loadErrorMessage != null) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          key: const Key('dj_track_loader_error_banner'),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: tokens.accentDanger.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(
+                              tokens.radiusSmall,
+                            ),
+                            border: Border.all(
+                              color: tokens.accentDanger.withValues(alpha: 0.5),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.error_outline,
+                                size: 18,
+                                color: tokens.accentDanger,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  widget.loadErrorMessage!,
+                                  style: TextStyle(
+                                    color: tokens.textPrimary,
+                                    fontSize: 11.5,
+                                  ),
+                                ),
+                              ),
+                              if (widget.onRetryLoad != null) ...[
+                                const SizedBox(width: 8),
+                                OutlinedButton(
+                                  key: const Key('dj_track_loader_retry_btn'),
+                                  onPressed: widget.onRetryLoad,
+                                  child: const Text('Reintentar'),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 20),
                       Container(
                         padding: const EdgeInsets.all(12),

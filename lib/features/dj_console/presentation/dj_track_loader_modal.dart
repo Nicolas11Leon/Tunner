@@ -110,6 +110,8 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   final TextEditingController _pathController = TextEditingController();
+  String? _loadErrorMessage;
+  VoidCallback? _retryLoadAction;
   final List<SongPackage> _curatedLibrary = [
     ...SongDecomposerService.getCuratedLibrary(),
     ...SongDecomposerService.getPrerecordedRhythmBassLibrary(),
@@ -306,6 +308,13 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
         'DjTrackLoaderModal',
         'Error al seleccionar archivo: $e',
       );
+      if (mounted) {
+        setState(() {
+          _loadErrorMessage =
+              'No se pudo cargar el archivo en Deck ${widget.deckId}: $e';
+          _retryLoadAction = () => _importLocalFile(context);
+        });
+      }
     }
   }
 
@@ -313,8 +322,14 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
     final tokens = StudioThemeScope.tokensOf(context);
     final path = _pathController.text.trim();
     if (path.isEmpty) return;
+    if (_loadErrorMessage != null) {
+      setState(() {
+        _loadErrorMessage = null;
+        _retryLoadAction = null;
+      });
+    }
+    final name = path.split(RegExp(r'[/\\]')).last;
     try {
-      final name = path.split(RegExp(r'[/\\]')).last;
       await widget.viewModel.loadDeckTrack(
         deckId: widget.deckId,
         filePath: path,
@@ -333,6 +348,13 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
       }
     } catch (e) {
       widget.logger.warning('DjTrackLoaderModal', 'Error al cargar ruta: $e');
+      if (mounted) {
+        setState(() {
+          _loadErrorMessage =
+              'No se pudo cargar "$name" en Deck ${widget.deckId}: $e';
+          _retryLoadAction = () => _loadManualPath(context);
+        });
+      }
     }
   }
 
@@ -351,5 +373,7 @@ class _DjTrackLoaderModalState extends State<DjTrackLoaderModal>
     onStopPreview: widget.viewModel.stopCuePreview,
     onImportLocalFile: () => _importLocalFile(context),
     onLoadManualPath: () => _loadManualPath(context),
+    loadErrorMessage: _loadErrorMessage,
+    onRetryLoad: _retryLoadAction,
   );
 }

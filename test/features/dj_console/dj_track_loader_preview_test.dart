@@ -1,9 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/features/dj_console/domain/memory_dj_deck_audio_player.dart';
 import 'package:tunner/features/dj_console/presentation/dj_console_view_model.dart';
 import 'package:tunner/features/dj_console/presentation/dj_track_loader_content.dart';
+import 'package:tunner/features/dj_console/presentation/dj_track_loader_modal.dart';
 import 'package:tunner/core/music_domain/song_package_entity.dart';
 
 void main() {
@@ -131,4 +134,83 @@ void main() {
     pathController.dispose();
     viewModel.dispose();
   });
+
+  testWidgets(
+    'Manual path load failure displays error banner with retry and preserves deck and path (TF-DJ06)',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final failingPlayer = _FailingFileDeckPlayer();
+      final viewModel = DjConsoleViewModel(deckAudioPlayer: failingPlayer);
+      addTearDown(viewModel.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: DjTrackLoaderModal(deckId: 'B', viewModel: viewModel),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Importar Archivo'));
+      await tester.pumpAndSettle();
+
+      const testPath = '/tmp/broken_track.wav';
+      await tester.enterText(find.byType(TextField), testPath);
+      await tester.tap(find.text('CARGAR'));
+      await tester.pumpAndSettle();
+
+      expect(failingPlayer.loadAttempts, 1);
+      expect(
+        find.byKey(const Key('dj_track_loader_error_banner')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('dj_track_loader_error_banner')),
+          matching: find.textContaining('broken_track.wav'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Deck B'), findsWidgets);
+      expect(find.text(testPath), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('dj_track_loader_retry_btn')));
+      await tester.pumpAndSettle();
+      expect(failingPlayer.loadAttempts, 2);
+    },
+  );
+}
+
+class _FailingFileDeckPlayer extends MemoryDjDeckAudioPlayer {
+  int loadAttempts = 0;
+
+  @override
+  Future<void> loadDeckTrack(
+    String deckId, {
+    String? filePath,
+    Uint8List? wavBytes,
+    String? title,
+    double? bpm,
+    bool loop = false,
+  }) async {
+    if (filePath == '/tmp/broken_track.wav') {
+      loadAttempts++;
+      throw StateError('Archivo ilegible');
+    }
+    return super.loadDeckTrack(
+      deckId,
+      filePath: filePath,
+      wavBytes: wavBytes,
+      title: title,
+      bpm: bpm,
+      loop: loop,
+    );
+  }
 }
