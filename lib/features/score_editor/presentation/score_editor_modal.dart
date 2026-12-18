@@ -90,6 +90,29 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
     return "$_selectedBaseNote$_selectedAccidental$_selectedOctave";
   }
 
+  void _advanceCursorAfterInsert(
+    TunerViewModel vm,
+    int safeMeasureIndex,
+    int totalTicks,
+  ) {
+    final nextTick = _selectedStartTick + _selectedDurationTicks;
+    if (nextTick >= totalTicks) {
+      final nextMeasureIndex = safeMeasureIndex + 1;
+      if (nextMeasureIndex >= vm.activePackage.totalMeasures) {
+        vm.addScoreMeasure();
+      }
+      vm.selectMeasure(nextMeasureIndex);
+      setState(() {
+        _selectedMeasureIndex = nextMeasureIndex;
+        _selectedStartTick = 0;
+      });
+      return;
+    }
+    setState(() {
+      _selectedStartTick = nextTick.clamp(0, math.max(0, totalTicks - 1));
+    });
+  }
+
   void _insertCurrentNote(
     TunerViewModel vm,
     int safeMeasureIndex,
@@ -107,10 +130,7 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
         voice: _selectedVoice ?? 1,
         staff: _selectedStaff ?? 1,
       );
-      setState(() {
-        _selectedStartTick = (_selectedStartTick + _selectedDurationTicks)
-            .clamp(0, math.max(0, totalTicks - 1));
-      });
+      _advanceCursorAfterInsert(vm, safeMeasureIndex, totalTicks);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -130,12 +150,7 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
       voice: _selectedVoice ?? 1,
       staff: _selectedStaff ?? 1,
     );
-    setState(() {
-      _selectedStartTick = (_selectedStartTick + _selectedDurationTicks).clamp(
-        0,
-        math.max(0, totalTicks - 1),
-      );
-    });
+    _advanceCursorAfterInsert(vm, safeMeasureIndex, totalTicks);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(

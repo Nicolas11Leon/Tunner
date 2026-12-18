@@ -370,5 +370,59 @@ void main() {
         expect(voice2Note.noteName, 'Sol4');
       },
     );
+
+    testWidgets(
+      'Inserting 5 quarter notes in 4/4 advances to next measure at tick 0 without truncating beat 4 (TF-ED03)',
+      (tester) async {
+        final empty44Package = SongPackage(
+          id: 'measure_overflow_test',
+          title: 'Measure Overflow Test',
+          composer: 'Tester',
+          genre: MusicGenre.classical,
+          difficulty: SongDifficulty.beginner,
+          defaultBpm: 120,
+          tracks: const [],
+          score: HierarchicalScore(
+            title: 'Measure Overflow Test',
+            baseBpm: 120,
+            measures: [
+              MeasureEntity(
+                index: 0,
+                timeSignature: TimeSignature.commonTime44,
+                notes: const [],
+              ),
+            ],
+          ),
+        );
+
+        viewModel.loadSongPackage(empty44Package);
+        viewModel.selectMeasure(0);
+
+        await tester.pumpWidget(createWidgetUnderTest(const ScoreEditorModal()));
+        await tester.pumpAndSettle();
+
+        final insertBtn = find.textContaining('Insertar Do4');
+        expect(insertBtn, findsOneWidget);
+
+        for (var i = 0; i < 5; i++) {
+          await tester.ensureVisible(insertBtn);
+          await tester.tap(insertBtn);
+          await tester.pumpAndSettle();
+        }
+
+        final measures = viewModel.activePackage.score.measures;
+        expect(measures.length, 2);
+
+        final m1Notes = measures[0].notes.where((n) => !n.isRest).toList();
+        expect(m1Notes.length, 4);
+        expect(m1Notes.map((n) => n.startTick).toList(), [0, 4, 8, 12]);
+        expect(m1Notes.every((n) => n.durationTicks == 4), isTrue);
+
+        final m2Notes = measures[1].notes.where((n) => !n.isRest).toList();
+        expect(m2Notes.length, 1);
+        expect(m2Notes.first.startTick, 0);
+        expect(m2Notes.first.durationTicks, 4);
+      },
+    );
   });
 }
