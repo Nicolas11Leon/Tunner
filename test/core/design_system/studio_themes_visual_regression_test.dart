@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tunner/core/design_system/domain/studio_theme_visual_audit.dart';
+import 'package:tunner/core/design_system/presentation/studio_theme_visual_audit.dart';
 
 void main() {
   test(
