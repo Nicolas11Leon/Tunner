@@ -512,7 +512,8 @@ class DjVmHardwareInputController {
         action == DjAction.deckBLoopToggle) {
       final id = action == DjAction.deckALoopToggle ? 'A' : 'B';
       final deck = id == 'A' ? ctx.deckA : ctx.deckB;
-      if (deck.isQuantizeActive || deck.isSlipModeActive) {
+      final native = ctx.syncLoopRegion(id);
+      if (!native && (deck.isQuantizeActive || deck.isSlipModeActive)) {
         unawaited(
           ctx.deckAudioPlayer.seekDeck(
             id,
