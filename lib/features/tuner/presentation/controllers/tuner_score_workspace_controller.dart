@@ -305,6 +305,7 @@ class TunerScoreWorkspaceController {
 
   void loadSongPackage(SongPackage package) {
     _ctx.activePackage = package;
+    _ctx.scoreEditorController.setActiveDocument(package.id);
     _ctx.bpm = package.defaultBpm;
     _ctx.customTimeSignatureOverride = null;
 

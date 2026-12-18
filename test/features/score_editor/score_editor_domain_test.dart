@@ -180,5 +180,36 @@ void main() {
       expect(history.canUndo, isTrue);
       expect(history.canRedo, isFalse);
     });
+
+    test('ScoreUndoRedoHistory isolates stacks per document id (TF-OB01)', () {
+      final history = ScoreUndoRedoHistory();
+      final obraB = initialPackage.copyWith(
+        id: 'obra_b',
+        title: 'Obra B',
+        score: initialPackage.score.copyWith(title: 'Obra B'),
+      );
+
+      // Edit obra_a (initialPackage)
+      history.recordState(initialPackage);
+      final obraAEdited = ops.insertOrUpdateNote(
+        package: initialPackage,
+        measureIndex: 0,
+        startTick: 0,
+        durationTicks: 4,
+        noteName: 'Fa#4',
+      );
+
+      // Switch active document to obra_b
+      history.setActiveDocument(obraB.id);
+      expect(history.canUndo, isFalse);
+      expect(history.undo(obraB), isNull);
+
+      // Switch back to obra_a: its undo stack is intact
+      history.setActiveDocument(initialPackage.id);
+      expect(history.canUndo, isTrue);
+      final revertedA = history.undo(obraAEdited);
+      expect(revertedA?.id, initialPackage.id);
+      expect(revertedA?.score.measures.first.notes.first.noteName, 'Do4');
+    });
   });
 }

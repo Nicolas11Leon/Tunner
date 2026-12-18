@@ -250,6 +250,9 @@ class ScoreEditorController {
     );
   }
 
+  void setActiveDocument(String documentId) =>
+      _scoreHistory.setActiveDocument(documentId);
+
   SongPackage? undoScoreEdit(SongPackage activePackage) =>
       _scoreHistory.undo(activePackage);
 
