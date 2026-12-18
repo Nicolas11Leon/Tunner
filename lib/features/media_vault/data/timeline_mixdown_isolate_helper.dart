@@ -100,6 +100,7 @@ class TimelineMixdownIsolateHelper {
     ISoundFontSynthesizerService? soundFontService,
     PolyphonicVoicePool? polyphonicPool,
     WavSampleFormat sampleFormat = WavSampleFormat.pcm16,
+    bool allowMissingAssetPlaceholder = true,
     void Function(double)? onProgress,
   }) async {
     final inputs = collectReferencedClipInputs(project, assetsById);
@@ -124,6 +125,7 @@ class TimelineMixdownIsolateHelper {
           sf2Descriptor: sf2Desc,
           polyphonicPool: clonedPool,
           sampleFormat: sampleFormat,
+          allowMissingAssetPlaceholder: allowMissingAssetPlaceholder,
           progressPort: sendPort,
         ),
       );
@@ -221,6 +223,7 @@ class TimelineMixdownIsolateHelper {
     ResampleQuality resampleQuality = ResampleQuality.windowedSinc,
     ISoundFontSynthesizerService? soundFontService,
     PolyphonicVoicePool? polyphonicPool,
+    bool allowMissingAssetPlaceholder = true,
   }) {
     return _renderWavMixdownFromInputs(
       project: project,
@@ -230,6 +233,7 @@ class TimelineMixdownIsolateHelper {
       resampleQuality: resampleQuality,
       soundFontService: soundFontService,
       polyphonicPool: polyphonicPool,
+      allowMissingAssetPlaceholder: allowMissingAssetPlaceholder,
     );
   }
 
@@ -290,6 +294,7 @@ class TimelineMixdownIsolateHelper {
     _IsolateSoundFontDescriptor? sf2Descriptor,
     PolyphonicVoicePool? polyphonicPool,
     WavSampleFormat sampleFormat = WavSampleFormat.pcm16,
+    bool allowMissingAssetPlaceholder = true,
     SendPort? progressPort,
   }) {
     final bool hasMidiClip = inputsByAssetId.values.any(
@@ -342,6 +347,7 @@ class TimelineMixdownIsolateHelper {
         soundFontService: ownedSf2,
         polyphonicPool: polyphonicPool,
         sampleFormat: sampleFormat,
+        allowMissingAssetPlaceholder: allowMissingAssetPlaceholder,
         progressPort: progressPort,
       );
     } finally {
@@ -358,6 +364,7 @@ class TimelineMixdownIsolateHelper {
     ISoundFontSynthesizerService? soundFontService,
     PolyphonicVoicePool? polyphonicPool,
     WavSampleFormat sampleFormat = WavSampleFormat.pcm16,
+    bool allowMissingAssetPlaceholder = true,
     SendPort? progressPort,
   }) {
     if (project.isEmpty) {
@@ -443,6 +450,28 @@ class TimelineMixdownIsolateHelper {
       }
 
       return null;
+    }
+
+    if (!allowMissingAssetPlaceholder) {
+      final missingAssetIds = <String>{};
+      for (final track in project.tracks) {
+        if (!project.isTrackAudible(track)) continue;
+        for (final clip in track.clips) {
+          final src = resolveAssetAudioAtTargetRate(clip.assetId);
+          if (src == null || src.isEmpty) {
+            missingAssetIds.add(clip.assetId);
+          }
+        }
+      }
+      if (missingAssetIds.isNotEmpty) {
+        return MediaExportResult(
+          success: false,
+          fileName: fileName,
+          bytes: Uint8List(0),
+          message:
+              'Recursos de audio ausentes para mezcla final: ${missingAssetIds.join(', ')}',
+        );
+      }
     }
 
     final totalClips = project.tracks
