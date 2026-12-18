@@ -56,6 +56,10 @@ cc -std=c11 -D_GNU_SOURCE -O1 -I"$engine_dir" \
   -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free,--wrap=pthread_mutex_lock \
   -lm -ldl -pthread -o "$probe_dir/multi_sf2_bank_test"
 "$probe_dir/multi_sf2_bank_test"
+cc -std=c11 -D_GNU_SOURCE -O2 -Wall -Wextra -I"$engine_dir" \
+  "$engine_dir/tests/offline_bounce_test.c" "$engine_dir"/tunner_*.c "$repo_root/native/dsp/tunner_aec.c" \
+  -lm -ldl -pthread -o "$probe_dir/offline_bounce_test"
+"$probe_dir/offline_bounce_test"
 cc -std=c11 -D_GNU_SOURCE -O1 -Wall -Wextra -I"$engine_dir" -I"$repo_root/native/dsp" \
   "$engine_dir/tests/aec_nlms_test.c" "$engine_dir"/tunner_*.c "$repo_root/native/dsp/tunner_aec.c" \
   -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free,--wrap=pthread_mutex_lock \

@@ -583,10 +583,18 @@ class DjPerformanceOrchestrator {
     AutomixDirection direction, {
     int durationBars = 8,
     bool enableBassSwap = true,
+    bool allowPitchAlign = true,
+    bool alignToPhrase = false,
+    bool enableTempoRamp = false,
+    int phraseBars = 8,
   }) => DjPerformanceActions(this).startSmartAutomix(
     direction,
     durationBars: durationBars,
     enableBassSwap: enableBassSwap,
+    allowPitchAlign: allowPitchAlign,
+    alignToPhrase: alignToPhrase,
+    enableTempoRamp: enableTempoRamp,
+    phraseBars: phraseBars,
   );
   void cancelSmartAutomix() => DjPerformanceActions(this).cancelSmartAutomix();
   void advanceAutomix(int ms) => DjPerformanceActions(this).advanceAutomix(ms);
