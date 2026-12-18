@@ -641,6 +641,21 @@ void main() {
           expect(diskGateway.savedExports.length, equals(4));
         },
       );
+
+      test(
+        'loadSongPackage clears selectedScoreNoteIndex so new work does not inherit selection (TF-OB02)',
+        () {
+          viewModel.selectAndPreviewScoreNote(0);
+          expect(viewModel.selectedScoreNoteIndex, 0);
+
+          final other = viewModel.activePackage.copyWith(
+            id: 'other_work_tf_ob02',
+            title: 'Otra Obra',
+          );
+          viewModel.loadSongPackage(other);
+          expect(viewModel.selectedScoreNoteIndex, isNull);
+        },
+      );
     },
   );
 }
