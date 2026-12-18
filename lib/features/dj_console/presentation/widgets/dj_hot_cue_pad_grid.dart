@@ -121,7 +121,9 @@ class DjHotCuePadGrid extends StatelessWidget {
         : button;
     Widget pad = Tooltip(
       message: isSet
-          ? '${style.label} · mantener para borrar'
+          ? (slipHoldEnabled
+                ? '${style.label} · Slip: mantener para preescucha temporal (desactiva Slip para borrar)'
+                : '${style.label} · mantener para borrar')
           : 'Hot Cue $slot',
       child: Semantics(
         label: 'Deck $deckId, Hot Cue $slot',
