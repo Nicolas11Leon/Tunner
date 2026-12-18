@@ -357,6 +357,9 @@ TUNNER_ENGINE_INTERNAL void _tunner_process_chunk(
         if (track->delay != NULL && !track->paused) {
             tunner_stereo_delay_process_stereo(track->delay, src_l, src_r, frames);
         }
+        if (track->beat_fx != NULL && !track->paused) {
+            tunner_dj_beat_fx_process_stereo(track->beat_fx, src_l, src_r, frames);
+        }
 
     }
 

@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dj_channel_fx_entity.dart';
 import 'dj_deck_audio_graph_port.dart';
 import 'dj_fader_law.dart';
 import 'i_dj_deck_audio_player.dart';
@@ -46,6 +47,19 @@ class MemoryDjDeckAudioPlayer
   bool delayActiveB = false;
   int delaySamplesA = 0;
   int delaySamplesB = 0;
+
+  DjBeatFxType beatFxTypeA = DjBeatFxType.echo;
+  DjBeatFxType beatFxTypeB = DjBeatFxType.echo;
+  bool beatFxActiveA = false;
+  bool beatFxActiveB = false;
+  double beatFxBpmA = 120.0;
+  double beatFxBpmB = 120.0;
+  double beatFxFactorA = 0.5;
+  double beatFxFactorB = 0.5;
+  double beatFxDryWetA = 0.5;
+  double beatFxDryWetB = 0.5;
+  double beatFxParamA = 0.45;
+  double beatFxParamB = 0.45;
 
   double reverbSendA = 0.0;
   double reverbSendB = 0.0;
@@ -211,6 +225,33 @@ class MemoryDjDeckAudioPlayer
     } else {
       delayActiveB = active;
       delaySamplesB = delaySamples;
+    }
+  }
+
+  @override
+  Future<void> setDeckBeatFx(
+    String deckId, {
+    required DjBeatFxType type,
+    required bool active,
+    required double bpm,
+    required double beatFactor,
+    double dryWet = 0.50,
+    double param = 0.45,
+  }) async {
+    if (deckId.toUpperCase() == 'A') {
+      beatFxTypeA = type;
+      beatFxActiveA = active;
+      beatFxBpmA = bpm;
+      beatFxFactorA = beatFactor;
+      beatFxDryWetA = dryWet.clamp(0.0, 1.0);
+      beatFxParamA = param.clamp(0.0, 1.0);
+    } else {
+      beatFxTypeB = type;
+      beatFxActiveB = active;
+      beatFxBpmB = bpm;
+      beatFxFactorB = beatFactor;
+      beatFxDryWetB = dryWet.clamp(0.0, 1.0);
+      beatFxParamB = param.clamp(0.0, 1.0);
     }
   }
 

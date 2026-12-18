@@ -449,6 +449,38 @@ mixin _NativeEngineControls on _NativeEngineBindings {
     );
   }
 
+  int setTrackBeatFx(
+    int trackIndex, {
+    required int effectType,
+    required bool active,
+    double dryWet = 0.5,
+    double param = 0.45,
+  }) {
+    return _enqueue(
+      TunnerEngineCommandType.setTrackBeatFx,
+      trackIndex,
+      effectType.clamp(0, 5),
+      active ? 1 : 0,
+      dryWet.clamp(0.0, 1.0),
+      param.clamp(0.0, 1.0),
+    );
+  }
+
+  int setTrackBeatFxTiming(
+    int trackIndex, {
+    required double bpm,
+    required double beatFactor,
+  }) {
+    return _enqueue(
+      TunnerEngineCommandType.setTrackBeatFxTiming,
+      trackIndex,
+      0,
+      0,
+      bpm.clamp(40.0, 240.0),
+      beatFactor.clamp(0.03125, 8.0),
+    );
+  }
+
   int setTrackTimePitch(
     int trackIndex, {
     required bool keyLock,

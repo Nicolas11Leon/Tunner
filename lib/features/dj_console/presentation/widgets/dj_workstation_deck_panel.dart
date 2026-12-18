@@ -590,8 +590,6 @@ class DjWorkstationDeckPanel {
               ),
             ),
             const SizedBox(height: 8),
-
-            // Fader de Pitch (Control de BPM fino)
             Row(
               children: [
                 IconButton(

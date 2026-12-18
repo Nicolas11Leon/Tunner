@@ -553,6 +553,8 @@ extension _DjConsoleModalDecks on _DjConsoleModalState {
                 ],
               ),
             ],
+            const SizedBox(height: 8),
+            DjBeatFxPanel(deckId: deckId, vm: vm, accentColor: accentColor),
           ],
         ),
       ),

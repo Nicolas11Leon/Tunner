@@ -142,9 +142,8 @@ TUNNER_ENGINE_EXPORT TunnerAudioEngine* tunner_engine_create(
         tunner_binaural_panner_init(&track->binaural_panner);
         if (t < TUNNER_ENGINE_DJ_FX_TRACKS) {
             track->delay = (TunnerStereoDelay*)calloc(1, sizeof(TunnerStereoDelay));
-            if (track->delay != NULL) {
-                tunner_stereo_delay_init(track->delay);
-            }
+            if (track->delay != NULL) tunner_stereo_delay_init(track->delay);
+            track->beat_fx = tunner_dj_beat_fx_create(engine->sample_rate);
             track->sinc = tunner_sinc_create();
             track->wsola = tunner_wsola_create(engine->sample_rate);
         }
@@ -204,6 +203,7 @@ TUNNER_ENGINE_EXPORT void tunner_engine_destroy(TunnerAudioEngine* engine) {
         (void)_tunner_engine_set_track_pull_callback_ex(engine, t, NULL, NULL, NULL);
         (void)_tunner_engine_stop_file_stream(engine, t);
         free(track->delay);
+        tunner_dj_beat_fx_destroy(track->beat_fx);
         tunner_sinc_destroy(track->sinc);
         tunner_wsola_destroy(track->wsola);
         free(track->deck_buf_l);
@@ -214,14 +214,8 @@ TUNNER_ENGINE_EXPORT void tunner_engine_destroy(TunnerAudioEngine* engine) {
     }
     for (uint32_t s = 0u; s < TUNNER_ENGINE_MAX_CLIP_SLOTS; s++) {
         TunnerPcmClipSlot* slot = &engine->clip_slots[s];
-        if (slot->left != NULL) {
-            free(slot->left);
-            slot->left = NULL;
-        }
-        if (slot->right != NULL) {
-            free(slot->right);
-            slot->right = NULL;
-        }
+        if (slot->left != NULL) { free(slot->left); slot->left = NULL; }
+        if (slot->right != NULL) { free(slot->right); slot->right = NULL; }
     }
     tunner_clip_resampler_destroy(engine->clip_resampler);
     free(engine);
