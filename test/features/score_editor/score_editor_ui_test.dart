@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:tunner/features/audio_synthesizer/data/memory_audio_synthesizer_service.dart';
@@ -205,5 +206,37 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.textContaining('MIDI'), findsWidgets);
     });
+
+    testWidgets(
+      'Separates clipboard copy result from disk save result for MusicXML (TF-ED05)',
+      (tester) async {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+              if (call.method == 'Clipboard.setData') {
+                throw PlatformException(code: 'DENIED', message: 'denied');
+              }
+              return null;
+            });
+        addTearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(SystemChannels.platform, null);
+        });
+
+        await tester.pumpWidget(createWidgetUnderTest(const ScoreEditorModal()));
+        await tester.pumpAndSettle();
+
+        final xmlBtn = find.text('MusicXML');
+        await tester.ensureVisible(xmlBtn);
+        await tester.tap(xmlBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('MusicXML'), findsWidgets);
+        expect(
+          find.textContaining('No se pudo copiar al portapapeles'),
+          findsOneWidget,
+        );
+        expect(find.text('Reintentar copia'), findsOneWidget);
+      },
+    );
   });
 }
