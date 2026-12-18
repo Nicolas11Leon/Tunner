@@ -59,27 +59,37 @@ class AlgorithmicExerciseGenerator implements IExerciseGenerator {
     int measureIndex = 0;
 
     for (final noteName in generatedNoteNames) {
-      currentMeasureNotes.add(
-        HierarchicalNote(
-          startTick: currentTick,
-          durationTicks: durationTicks,
-          noteName: noteName,
-        ),
-      );
+      var remainingTicks = durationTicks;
+      while (remainingTicks > 0) {
+        final spaceInMeasure = safeTicksPerMeasure - currentTick;
+        final chunkTicks =
+            remainingTicks <= spaceInMeasure ? remainingTicks : spaceInMeasure;
+        final hasMoreAfterThis = remainingTicks > chunkTicks;
 
-      currentTick += durationTicks;
-      if (currentTick >= safeTicksPerMeasure) {
-        measures.add(
-          MeasureEntity(
-            index: measureIndex,
-            timeSignature: timeSignature,
-            keySignatureFifths: fifths,
-            notes: List.unmodifiable(currentMeasureNotes),
+        currentMeasureNotes.add(
+          HierarchicalNote(
+            startTick: currentTick,
+            durationTicks: chunkTicks,
+            noteName: noteName,
+            isTied: hasMoreAfterThis,
           ),
         );
-        measureIndex++;
-        currentMeasureNotes = <HierarchicalNote>[];
-        currentTick = 0;
+
+        remainingTicks -= chunkTicks;
+        currentTick += chunkTicks;
+        if (currentTick >= safeTicksPerMeasure) {
+          measures.add(
+            MeasureEntity(
+              index: measureIndex,
+              timeSignature: timeSignature,
+              keySignatureFifths: fifths,
+              notes: List.unmodifiable(currentMeasureNotes),
+            ),
+          );
+          measureIndex++;
+          currentMeasureNotes = <HierarchicalNote>[];
+          currentTick = 0;
+        }
       }
     }
 
