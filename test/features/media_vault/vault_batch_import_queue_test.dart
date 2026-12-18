@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tunner/features/media_vault/domain/vault_batch_import_queue.dart';
+import 'package:tunner/features/media_vault/data/vault_batch_import_queue.dart';
 
 void main() {
   test(

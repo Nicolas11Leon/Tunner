@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tunner/features/pedagogy/domain/pedagogy_progress_pdf_report.dart';
+import 'package:tunner/features/pedagogy/data/pedagogy_progress_pdf_report.dart';
 
 void main() {
   test(

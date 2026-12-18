@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 enum StudioNoticeSeverity { info, warning, error }
 
 class StudioNoticeEntry {
@@ -16,17 +14,27 @@ class StudioNoticeEntry {
   final DateTime timestamp;
 }
 
-/// Non-intrusive toast & bounded error history store.
-class StudioNotificationCenter extends ChangeNotifier {
+/// Non-intrusive toast & bounded error history store (pure Dart domain).
+class StudioNotificationCenter {
   StudioNotificationCenter({this.maxHistory = 50});
 
   final int maxHistory;
   final List<StudioNoticeEntry> _history = <StudioNoticeEntry>[];
+  final List<void Function()> _listeners = <void Function()>[];
   StudioNoticeEntry? _activeToast;
 
   List<StudioNoticeEntry> get history =>
       List<StudioNoticeEntry>.unmodifiable(_history);
   StudioNoticeEntry? get activeToast => _activeToast;
+
+  void addListener(void Function() listener) => _listeners.add(listener);
+  void removeListener(void Function() listener) => _listeners.remove(listener);
+
+  void _notify() {
+    for (final listener in List<void Function()>.of(_listeners)) {
+      listener();
+    }
+  }
 
   void push({
     required String message,
@@ -43,11 +51,11 @@ class StudioNotificationCenter extends ChangeNotifier {
     if (_history.length > maxHistory) {
       _history.removeRange(maxHistory, _history.length);
     }
-    notifyListeners();
+    _notify();
   }
 
   void dismissToast() {
     _activeToast = null;
-    notifyListeners();
+    _notify();
   }
 }
