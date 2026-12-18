@@ -368,6 +368,8 @@ class DjConsoleViewModel extends ChangeNotifier {
   void beginJogTouch(String deckId) => _deckTransport.beginJogTouch(deckId);
   void endJogTouch(String deckId, {double angularVelocity = 0.0}) =>
       _deckTransport.endJogTouch(deckId, angularVelocity: angularVelocity);
+  void beginScratch(String deckId) => _deckTransport.beginScratch(deckId);
+  void endScratch(String deckId) => _deckTransport.endScratch(deckId);
   void scratchDeck(String deckId, double deltaRadians) =>
       _deckTransport.scratchDeck(deckId, deltaRadians);
   void rewindDeck(String deckId, {int milliseconds = 5000}) =>
@@ -415,6 +417,10 @@ class DjConsoleViewModel extends ChangeNotifier {
   void halveLoop(String deckId) => _hardwareInput.halveLoop(deckId);
   void doubleLoop(String deckId) => _hardwareInput.doubleLoop(deckId);
   void toggleSlipMode(String deckId) => _hardwareInput.toggleSlipMode(deckId);
+  void beginHotCueHold(String deckId, int slot) =>
+      _hardwareInput.beginHotCueHold(deckId, slot);
+  void endHotCueHold(String deckId, int slot) =>
+      _hardwareInput.endHotCueHold(deckId, slot);
   void beatJump(String deckId, double beats) =>
       _hardwareInput.beatJump(deckId, beats);
   void triggerSamplerPad(DjSamplerPadType pad) =>

@@ -61,6 +61,7 @@ void main(List<String> args) async {
         'native/engine/tunner_audio_engine_resampler.c',
         'native/engine/tunner_audio_engine_devices.c',
         'native/engine/tunner_audio_engine_stream.c',
+        'native/engine/tunner_audio_engine_offline.c',
         'native/engine/tunner_sequencer.c',
         'native/engine/tunner_sequencer_tempo.c',
         'native/engine/tunner_sequencer_voice.c',

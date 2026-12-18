@@ -167,6 +167,48 @@ class DjVmHardwareInputController {
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
+  void beginHotCueHold(String deckId, int slot) {
+    final id = ctx.normalizeDeckId(deckId);
+    final before = id == 'A' ? ctx.deckA : ctx.deckB;
+    final wasSet = before.hotCues.containsKey(slot);
+    ctx.orchestrator.beginHotCueHold(id, slot);
+    final deck = id == 'A' ? ctx.deckA : ctx.deckB;
+    if (!wasSet && deck.hotCues.containsKey(slot)) {
+      ctx.persistHotCues?.call(id, slot);
+    }
+    if (wasSet) {
+      unawaited(
+        ctx.deckAudioPlayer.seekDeck(
+          id,
+          Duration(milliseconds: deck.currentPositionMs),
+        ),
+      );
+      if (deck.isPlaying) {
+        unawaited(ctx.deckAudioPlayer.playDeck(id));
+      }
+    }
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void endHotCueHold(String deckId, int slot) {
+    final id = ctx.normalizeDeckId(deckId);
+    final before = id == 'A' ? ctx.deckA : ctx.deckB;
+    ctx.orchestrator.endHotCueHold(id, slot);
+    final deck = id == 'A' ? ctx.deckA : ctx.deckB;
+    if (before.isSlipModeActive) {
+      unawaited(
+        ctx.deckAudioPlayer.seekDeck(
+          id,
+          Duration(milliseconds: deck.currentPositionMs),
+        ),
+      );
+      if (!deck.isPlaying) {
+        unawaited(ctx.deckAudioPlayer.pauseDeck(id));
+      }
+    }
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
   void setLoopBeats(String deckId, double beats) {
     ctx.orchestrator.setLoopBeats(deckId, beats);
     if ((deckId == 'A' ? ctx.deckA : ctx.deckB).isLoopActive) {

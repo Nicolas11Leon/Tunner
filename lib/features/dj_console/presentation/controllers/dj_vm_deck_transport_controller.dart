@@ -94,6 +94,45 @@ class DjVmDeckTransportController {
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
+  void beginScratch(String deckId) {
+    final id = ctx.normalizeDeckId(deckId);
+    if (id == 'A') {
+      ctx.scratchTimerA?.cancel();
+    } else {
+      ctx.scratchTimerB?.cancel();
+    }
+    ctx.orchestrator.beginScratch(id);
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
+  void endScratch(String deckId) {
+    final id = ctx.normalizeDeckId(deckId);
+    final isDeckA = id == 'A';
+    if (isDeckA) {
+      ctx.scratchTimerA?.cancel();
+      ctx.scratchTimerA = null;
+    } else {
+      ctx.scratchTimerB?.cancel();
+      ctx.scratchTimerB = null;
+    }
+    final before = isDeckA ? ctx.deckA : ctx.deckB;
+    final shouldSnap = before.isSlipModeActive;
+    ctx.orchestrator.endScratch(id);
+    final updated = isDeckA ? ctx.deckA : ctx.deckB;
+    unawaited(
+      ctx.deckAudioPlayer.setDeckPlaybackRate(id, updated.pitchMultiplier),
+    );
+    if (shouldSnap) {
+      unawaited(
+        ctx.deckAudioPlayer.seekDeck(
+          id,
+          Duration(milliseconds: updated.currentPositionMs),
+        ),
+      );
+    }
+    if (!ctx.isDisposed) ctx.notifyListeners();
+  }
+
   void scratchDeck(String deckId, double deltaRadians) {
     final scaledDelta = DjJogWheelPhysics.scaleDelta(
       deltaRadians,
@@ -116,7 +155,11 @@ class DjVmDeckTransportController {
     }
 
     // 2. Rebobinado / Avance temporal: Nudge fino en micropulsos (<=0.6 rad) y Scrub continuo en giros
-    final deck = isDeckA ? ctx.deckA : ctx.deckB;
+    var deck = isDeckA ? ctx.deckA : ctx.deckB;
+    if (!deck.isScratching) {
+      ctx.orchestrator.beginScratch(normalized);
+      deck = isDeckA ? ctx.deckA : ctx.deckB;
+    }
     if (deltaRadians.abs() <= DjJogWheelPhysics.nudgeThresholdRadians) {
       ctx.orchestrator.executeAction(
         deltaRadians > 0
@@ -158,14 +201,14 @@ class DjVmDeckTransportController {
       ctx.scratchTimerA?.cancel();
       ctx.scratchTimerA = Timer(const Duration(milliseconds: 140), () {
         if (!ctx.isDisposed && !ctx.jogStateA.isCoasting) {
-          ctx.syncDeckPlaybackRate('A');
+          endScratch('A');
         }
       });
     } else {
       ctx.scratchTimerB?.cancel();
       ctx.scratchTimerB = Timer(const Duration(milliseconds: 140), () {
         if (!ctx.isDisposed && !ctx.jogStateB.isCoasting) {
-          ctx.syncDeckPlaybackRate('B');
+          endScratch('B');
         }
       });
     }

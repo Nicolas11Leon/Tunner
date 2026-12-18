@@ -527,3 +527,26 @@ external int _nativeSetTrackLoopRegion(
   int end,
   int enabled,
 );
+
+@Native<
+  Int32 Function(Pointer<Void>, Pointer<Float>, Pointer<Float>, Uint32, Uint32)
+>(symbol: 'tunner_engine_render_offline_block')
+external int _nativeRenderOfflineBlock(
+  Pointer<Void> engine,
+  Pointer<Float> outLeft,
+  Pointer<Float> outRight,
+  int frameCount,
+  int trackMask,
+);
+
+@Native<
+  Int32 Function(Pointer<Void>, Pointer<Utf8>, Uint64, Uint32, Uint32, Uint32)
+>(symbol: 'tunner_engine_bounce_to_wav')
+external int _nativeBounceToWav(
+  Pointer<Void> engine,
+  Pointer<Utf8> wavPath,
+  int totalFrames,
+  int blockFrames,
+  int trackMask,
+  int bitsPerSample,
+);

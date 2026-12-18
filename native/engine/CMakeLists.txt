@@ -15,6 +15,7 @@ add_library(tunner_audio_engine SHARED
     tunner_audio_engine_resampler.c
     tunner_audio_engine_devices.c
     tunner_audio_engine_stream.c
+    tunner_audio_engine_offline.c
     tunner_audio_engine.h
     tunner_audio_engine_resampler.h
     tunner_sequencer.c
@@ -26,6 +27,7 @@ add_library(tunner_audio_engine SHARED
     tunner_sf2_voice_pool.c
     tunner_sf2_synth.h
     tunner_dj_fx.c
+    tunner_dj_stems.c
     tunner_dj_fx.h
     tunner_binaural_panner.c
     tunner_binaural_panner.h

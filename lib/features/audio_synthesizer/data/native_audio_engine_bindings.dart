@@ -1,11 +1,13 @@
 part of 'native_audio_engine_ffi.dart';
 
-abstract class _NativeEngineBindings implements INativeAudioEnginePort {
+abstract class _NativeEngineBindings
+    implements INativeAudioEnginePort, IOfflineAudioBouncePort {
   static final Finalizer<_NativeEngineResources> _finalizer =
       Finalizer<_NativeEngineResources>((res) => res.release());
 
   @override
   final int sampleRate;
+  @override
   final int blockSize;
   final bool masterLimiterEnabled;
   final double masterLimiterThresholdDb;
@@ -78,6 +80,8 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
   late final _SelectDeviceDart _selectInputDeviceFn;
   late final _GetSelectedDeviceDart _getSelectedInputDeviceFn;
   late final _SelectDeviceDart _selectCueOutputDeviceFn;
+  late final _RenderOfflineBlockDart _renderOfflineBlockFn;
+  late final _BounceToWavDart _bounceToWavFn;
 
   _NativeEngineBindings({
     this.sampleRate = 48000,
@@ -357,6 +361,13 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
             .lookupFunction<_SelectDeviceC, _SelectDeviceDart>(
               'tunner_engine_select_cue_output_device',
             );
+        _renderOfflineBlockFn = dylib
+            .lookupFunction<_RenderOfflineBlockC, _RenderOfflineBlockDart>(
+              'tunner_engine_render_offline_block',
+            );
+        _bounceToWavFn = dylib.lookupFunction<_BounceToWavC, _BounceToWavDart>(
+          'tunner_engine_bounce_to_wav',
+        );
       } else {
         createFn = _nativeCreate;
         _res.destroyFn = _nativeDestroy;
@@ -420,6 +431,8 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
         _selectInputDeviceFn = _nativeSelectInputDevice;
         _getSelectedInputDeviceFn = _nativeGetSelectedInputDevice;
         _selectCueOutputDeviceFn = _nativeSelectCueOutputDevice;
+        _renderOfflineBlockFn = _nativeRenderOfflineBlock;
+        _bounceToWavFn = _nativeBounceToWav;
       }
 
       final ptr = createFn(sampleRate, blockSize);
@@ -449,6 +462,7 @@ abstract class _NativeEngineBindings implements INativeAudioEnginePort {
 
   bool get hasMiniaudio => isNativeAvailable && _hasMiniaudioFn() == 1;
 
+  @override
   bool get isDuplexRunning =>
       isNativeAvailable && _isRunningFn(_res.enginePtr) == 1;
 

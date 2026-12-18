@@ -239,9 +239,17 @@ extension _DjConsoleModalDecks on _DjConsoleModalState {
             ),
             const SizedBox(height: 8),
 
-            Align(
-              alignment: Alignment.centerLeft,
-              child: DjQuantizeButton(viewModel: vm, deck: deck),
+            Row(
+              children: [
+                DjQuantizeButton(viewModel: vm, deck: deck),
+                const SizedBox(width: 6),
+                DjSlipModeButton(
+                  key: Key('deck_${deckId}_modal_slip_btn'),
+                  isSlipModeActive: deck.isSlipModeActive,
+                  activeColor: Colors.amber,
+                  onPressed: () => vm.toggleSlipMode(deckId),
+                ),
+              ],
             ),
 
             // Stem & Beat Tracking Ingestion Button
@@ -277,10 +285,14 @@ extension _DjConsoleModalDecks on _DjConsoleModalState {
                 isPlaying: deck.isPlaying,
                 rotationAngle: rotationAngle,
                 jogMode: vm.jogMode,
+                isSlipModeActive: deck.isSlipModeActive,
+                slipRotationAngle: deck.slipBeatAngle,
                 onTouchStart: () => vm.beginJogTouch(deckId),
                 onTouchEnd: (vel) =>
                     vm.endJogTouch(deckId, angularVelocity: vel),
+                onScratchStart: () => vm.beginScratch(deckId),
                 onScratch: (delta) => vm.scratchDeck(deckId, delta),
+                onScratchEnd: () => vm.endScratch(deckId),
                 onTap: () => vm.togglePlay(deckId),
               ),
             ),
@@ -405,6 +417,8 @@ extension _DjConsoleModalDecks on _DjConsoleModalState {
               fontSize: 11,
               compactMinimumSize: false,
               onTriggerHotCue: (idx) => vm.triggerHotCue(deckId, idx),
+              onBeginHotCueHold: (idx) => vm.beginHotCueHold(deckId, idx),
+              onEndHotCueHold: (idx) => vm.endHotCueHold(deckId, idx),
               onClearHotCue: (idx) => vm.clearHotCue(deckId, idx),
               onEditHotCue: (idx, style) =>
                   vm.setHotCueStyle(deckId, idx, style),

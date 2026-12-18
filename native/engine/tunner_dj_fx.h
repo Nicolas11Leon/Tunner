@@ -26,6 +26,9 @@ extern "C" {
  */
 #define TUNNER_FX_EQ_LOW_HZ (250.0f)
 #define TUNNER_FX_EQ_HIGH_HZ (2500.0f)
+#define TUNNER_FX_STEM_SUB_HZ (160.0f)
+#define TUNNER_FX_STEM_LOWMID_HZ (340.0f)
+#define TUNNER_FX_STEM_HIGH_HZ (4200.0f)
 #define TUNNER_FX_BUTTERWORTH_Q (0.7071067811865475f)
 #define TUNNER_FX_DEFAULT_BYPASS_RAMP_MS (5.0f)
 #define TUNNER_FX_DELAY_MAX_FRAMES 65536u
@@ -380,6 +383,81 @@ TUNNER_FX_EXPORT uint32_t tunner_fft_convolve_mono(
     uint32_t ir_len,
     float* out_samples,
     uint32_t max_out_len
+);
+
+/**
+ * Aislador 4-Stems en tiempo real (Vocals, Drums, Bass, Other) con cruces LR4 de 4 bandas,
+ * compensacion all-pass, detector transitorio/armonico y enfoque Mid-Side vocal.
+ */
+typedef struct TunnerDjStemsIsolator {
+    uint32_t sample_rate;
+    uint32_t bypassed;
+    float target_vocals;
+    float target_drums;
+    float target_bass;
+    float target_other;
+    TunnerFxRamp vocals_ramp;
+    TunnerFxRamp drums_ramp;
+    TunnerFxRamp bass_ramp;
+    TunnerFxRamp other_ramp;
+    TunnerFxRamp active_ramp;
+
+    /* Red LR4 de 4 bandas (160 Hz, 340 Hz, 4200 Hz) con estado estereo persistente */
+    TunnerBiquad sub_lp_a;
+    TunnerBiquad sub_lp_b;
+    TunnerBiquad sub_hp_a;
+    TunnerBiquad sub_hp_b;
+    TunnerBiquad lowmid_lp_a;
+    TunnerBiquad lowmid_lp_b;
+    TunnerBiquad lowmid_hp_a;
+    TunnerBiquad lowmid_hp_b;
+    TunnerBiquad high_lp_a;
+    TunnerBiquad high_lp_b;
+    TunnerBiquad high_hp_a;
+    TunnerBiquad high_hp_b;
+
+    /* Compensadores all-pass para suma plana 0 dB sin artefactos de fase */
+    TunnerBiquad ap_sub_to_lowmid;
+    TunnerBiquad ap_sub_to_high;
+    TunnerBiquad ap_lowmid_to_high;
+
+    /* Seguidores de envolvente para transitorios percusivos y dominancia Mid-Side */
+    float fast_env;
+    float slow_env;
+    float transient_mask;
+    float fast_sub_env;
+    float slow_sub_env;
+    float sub_transient_mask;
+    float fast_high_env;
+    float slow_high_env;
+    float high_transient_mask;
+    float mid_env;
+    float side_env;
+} TunnerDjStemsIsolator;
+
+/* --- API de Aislamiento 4-Stems (Vocals, Drums, Bass, Other) --- */
+TUNNER_FX_EXPORT void tunner_dj_stems_init(
+    TunnerDjStemsIsolator* stems,
+    uint32_t sample_rate
+);
+TUNNER_FX_EXPORT void tunner_dj_stems_set_gains(
+    TunnerDjStemsIsolator* stems,
+    float vocals,
+    float drums,
+    float bass,
+    float other,
+    float ramp_ms
+);
+TUNNER_FX_EXPORT void tunner_dj_stems_set_bypass(
+    TunnerDjStemsIsolator* stems,
+    uint32_t bypassed,
+    float ramp_ms
+);
+TUNNER_FX_EXPORT void tunner_dj_stems_process_stereo(
+    TunnerDjStemsIsolator* stems,
+    float* left,
+    float* right,
+    uint32_t frames
 );
 
 #ifdef __cplusplus
