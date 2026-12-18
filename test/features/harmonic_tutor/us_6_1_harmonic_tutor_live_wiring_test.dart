@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/features/audio_synthesizer/domain/i_audio_synthesizer_service.dart';
 import 'package:tunner/features/harmonic_tutor/presentation/harmonic_tutor_modal.dart';
+import 'package:tunner/features/harmonic_tutor/presentation/harmonic_tutor_view_model.dart';
 import 'package:tunner/features/navigation/presentation/tool_search_modal.dart';
 import 'package:tunner/features/tuner_viewmodel.dart';
 
@@ -89,6 +90,46 @@ void main() {
       expect(synth.stopDroneCalls, 1);
 
       tunerVm.dispose();
+    },
+  );
+
+  test(
+    'Disposing HarmonicTutorViewModel stops only a tutor-started drone (TF-AR01)',
+    () {
+      var stopCalls = 0;
+      final activeVm = HarmonicTutorViewModel(
+        onPlayDroneSamples: (_, _) {},
+        onStopDrone: () => stopCalls++,
+      );
+      activeVm.toggleDrone();
+      expect(activeVm.session.isDroneActive, isTrue);
+      activeVm.dispose();
+      expect(stopCalls, 1);
+
+      var idleStopCalls = 0;
+      final idleVm = HarmonicTutorViewModel(
+        onPlayDroneSamples: (_, _) {},
+        onStopDrone: () => idleStopCalls++,
+      );
+      expect(idleVm.session.isDroneActive, isFalse);
+      idleVm.dispose();
+      expect(idleStopCalls, 0);
+    },
+  );
+
+  test(
+    'Clears activeAnalysis and isListening when signal drops to silence (TF-AR02)',
+    () {
+      final vm = HarmonicTutorViewModel();
+      addTearDown(vm.dispose);
+
+      vm.onPitchDetected(440.0);
+      expect(vm.session.activeAnalysis, isNotNull);
+      expect(vm.session.isListening, isTrue);
+
+      vm.onPitchDetected(0.0);
+      expect(vm.session.activeAnalysis, isNull);
+      expect(vm.session.isListening, isFalse);
     },
   );
 }

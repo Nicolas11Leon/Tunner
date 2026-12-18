@@ -307,7 +307,7 @@ class DjAudioProcessor {
   Float32List synthesizeSongPackageTrack(
     SongPackage song, {
     required String deckId,
-    int durationMs = 16000,
+    int? durationMs,
   }) => _trackSynthesizer.synthesizeSongPackageTrack(
     song,
     deckId: deckId,

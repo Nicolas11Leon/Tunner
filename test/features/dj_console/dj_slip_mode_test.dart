@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/features/dj_console/domain/dj_deck_entity.dart';
 import 'package:tunner/features/dj_console/domain/dj_loop_and_slip_engine.dart';
@@ -314,6 +315,46 @@ void main() {
       expect(releasedSlot, 1);
     });
 
+    testWidgets(
+      'DjHotCuePadGrid supports keyboard hold and release in Slip Mode (TF-DJ02)',
+      (tester) async {
+        int? heldSlot;
+        int? releasedSlot;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: DjHotCuePadGrid(
+                deckId: 'A',
+                deck: const DjDeckEntity(
+                  deckId: 'A',
+                  isSlipModeActive: true,
+                  hotCues: {1: 2000},
+                ),
+                accentColor: Colors.cyan,
+                onTriggerHotCue: (_) {},
+                onClearHotCue: (_) {},
+                onBeginHotCueHold: (slot) => heldSlot = slot,
+                onEndHotCueHold: (slot) => releasedSlot = slot,
+              ),
+            ),
+          ),
+        );
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(heldSlot, 1);
+        expect(releasedSlot, isNull);
+
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(releasedSlot, 1);
+      },
+    );
+
     testWidgets('DjParallelWaveformPainter renders ghost playhead cleanly', (
       tester,
     ) async {
@@ -360,5 +401,38 @@ void main() {
       );
       expect(find.byType(CustomPaint), findsWidgets);
     });
+
+    test(
+      'Slip Mode keeps second held hot cue active when first pad is released (TF-DJ04)',
+      () {
+        final orchestrator = DjPerformanceOrchestrator(
+          deckA: const DjDeckEntity(
+            deckId: 'A',
+            durationMs: 30000,
+            currentPositionMs: 5000,
+            isPlaying: false,
+            isSlipModeActive: true,
+            slipPositionMs: 5000,
+            hotCues: {1: 1000, 2: 2000},
+          ),
+        );
+
+        orchestrator.beginHotCueHold('A', 1);
+        expect(orchestrator.deckA.currentPositionMs, 1000);
+        expect(orchestrator.deckA.isPlaying, isTrue);
+
+        orchestrator.beginHotCueHold('A', 2);
+        expect(orchestrator.deckA.currentPositionMs, 2000);
+        expect(orchestrator.deckA.isPlaying, isTrue);
+
+        orchestrator.endHotCueHold('A', 1);
+        expect(orchestrator.deckA.currentPositionMs, 2000);
+        expect(orchestrator.deckA.isPlaying, isTrue);
+
+        orchestrator.endHotCueHold('A', 2);
+        expect(orchestrator.deckA.currentPositionMs, 5000);
+        expect(orchestrator.deckA.isPlaying, isFalse);
+      },
+    );
   });
 }

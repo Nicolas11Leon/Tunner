@@ -305,6 +305,7 @@ class TunerScoreWorkspaceController {
 
   void loadSongPackage(SongPackage package) {
     _ctx.activePackage = package;
+    _ctx.scoreEditorController.setActiveDocument(package.id);
     _ctx.bpm = package.defaultBpm;
     _ctx.customTimeSignatureOverride = null;
 
@@ -326,6 +327,7 @@ class TunerScoreWorkspaceController {
     _ctx.countInBeat = 0;
     _ctx.currentSubTick = -1;
     _ctx.currentMeasureIndex = 0;
+    _ctx.selectedScoreNoteIndex = null;
     _ctx.measureHistory.clear();
     _ctx.lastEvaluatedNote = null;
     _ctx.activeEvaluations.clear();
@@ -383,6 +385,8 @@ class TunerScoreWorkspaceController {
     required int durationTicks,
     required String noteName,
     bool playAudibleFeedback = true,
+    int voice = 1,
+    int staff = 1,
   }) {
     _ctx.activePackage = _ctx.scoreEditorController.insertOrUpdateScoreNote(
       activePackage: _ctx.activePackage,
@@ -393,6 +397,8 @@ class TunerScoreWorkspaceController {
       referencePitch: _ctx.referencePitch,
       bpm: _ctx.bpm,
       playAudibleFeedback: playAudibleFeedback,
+      voice: voice,
+      staff: staff,
     );
     _ctx.onValidatePerformance?.call();
     commitActiveScoreMutation();
@@ -405,6 +411,8 @@ class TunerScoreWorkspaceController {
     required int durationTicks,
     required List<String> noteNames,
     bool playAudibleFeedback = true,
+    int voice = 1,
+    int staff = 1,
   }) {
     _ctx.activePackage = _ctx.scoreEditorController.insertScoreChordNotes(
       activePackage: _ctx.activePackage,
@@ -415,17 +423,26 @@ class TunerScoreWorkspaceController {
       referencePitch: _ctx.referencePitch,
       bpm: _ctx.bpm,
       playAudibleFeedback: playAudibleFeedback,
+      voice: voice,
+      staff: staff,
     );
     _ctx.onValidatePerformance?.call();
     commitActiveScoreMutation();
     _ctx.notifyListeners();
   }
 
-  void deleteScoreNote({required int measureIndex, required int startTick}) {
+  void deleteScoreNote({
+    required int measureIndex,
+    required int startTick,
+    int? voice,
+    int? staff,
+  }) {
     _ctx.activePackage = _ctx.scoreEditorController.deleteScoreNote(
       activePackage: _ctx.activePackage,
       measureIndex: measureIndex,
       startTick: startTick,
+      voice: voice,
+      staff: staff,
     );
     commitActiveScoreMutation();
     _ctx.notifyListeners();

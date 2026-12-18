@@ -232,6 +232,11 @@ class DjWorkstationDropHandler {
     final prevLoopActive = prevDeck.isLoopActive;
 
     final samples = await _resolveSamplerPcm(payload, padType);
+    if (samples == null) {
+      return StudioDropExecutionResult.failure(
+        'No se pudo leer "${payload.title}": se conserva el Hot Cue $slotIndex.',
+      );
+    }
     _vm.triggerSamplerBuffer(samples, pad: padType);
     _vm.triggerHotCue(normalized, slotIndex);
 
@@ -288,6 +293,11 @@ class DjWorkstationDropHandler {
     StudioDropModifier modifier,
   ) async {
     final samples = await _resolveSamplerPcm(payload, pad);
+    if (samples == null) {
+      return StudioDropExecutionResult.failure(
+        'No se pudo leer "${payload.title}": se conserva el sample anterior en pad ${pad.label}.',
+      );
+    }
     _vm.triggerSamplerBuffer(samples, pad: pad);
 
     return StudioDropExecutionResult.ok(
@@ -496,21 +506,31 @@ class DjWorkstationDropHandler {
     );
   }
 
-  Future<Float32List> _resolveSamplerPcm(
+  Future<Float32List?> _resolveSamplerPcm(
     StudioDragPayload payload,
     DjSamplerPadType fallbackPad,
   ) async {
+    final expectsAudioSource =
+        payload.kind == StudioDragPayloadKind.audioFile ||
+        payload.hasFilePath ||
+        payload.bytes != null;
     Uint8List? bytes = payload.bytes;
     if (bytes == null && payload.hasFilePath) {
       try {
         bytes = await _vm.fileSystemRepository.readFile(payload.filePath!);
-      } catch (_) {}
+      } catch (_) {
+        return null;
+      }
     }
     if (bytes != null && bytes.isNotEmpty) {
       final decoded = CanonicalWavCodec.decodeMonoFloat32OrEmpty(bytes);
       if (decoded.isNotEmpty) {
         return decoded;
       }
+      return null;
+    }
+    if (expectsAudioSource) {
+      return null;
     }
     return DjTransitionSfxSynthesizer.generatePadBuffer(
       fallbackPad,

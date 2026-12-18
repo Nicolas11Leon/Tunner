@@ -173,7 +173,8 @@ extension _ScoreEditorExportControls on _ScoreEditorModalState {
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
             ),
             onPressed: () async {
-              final pdfBytes = vm.exportActiveScoreToPdf();
+              final pdfBytes = await vm.exportActiveScoreToPdfAsync();
+              if (!mounted) return;
               final sizeKb = (pdfBytes.length / 1024).toStringAsFixed(1);
               await _exportScoreToFile(
                 vm: vm,

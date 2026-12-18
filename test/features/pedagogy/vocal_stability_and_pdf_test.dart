@@ -265,5 +265,18 @@ void main() {
       expect(res.message, contains('Candidato: Luciano Pavarotti'));
       expect(res.message, contains('Sello Digital SHA-256 (Inmutable):'));
     });
+
+    test(
+      'VocalEvaluationResult.fromJson does not invent 440 Hz or current timestamp for incomplete records (TF-VO01)',
+      () {
+        final parsed = VocalEvaluationResult.fromJson({
+          'evaluationId': 'partial_only',
+        });
+
+        expect(parsed.evaluationId, 'partial_only');
+        expect(parsed.targetFrequencyHz, 0.0);
+        expect(parsed.timestamp.millisecondsSinceEpoch, 0);
+      },
+    );
   });
 }

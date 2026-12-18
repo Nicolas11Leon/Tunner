@@ -258,9 +258,9 @@ class HomeDashboardScreen extends StatelessWidget {
                       ),
                       _ProTemplateTile(
                         key: const Key('template_take_acoustic'),
-                        title: 'Toma Acústica 440 Hz',
-                        extension: '.wav',
-                        subtitle: 'Audio estéreo 24-bit',
+                        title: 'Demo Acústica 440 Hz',
+                        extension: 'DEMO',
+                        subtitle: 'Referencia La4 y espectro en vivo',
                         iconId: StudioIconId.moduleSpectrogram,
                         tokens: tokens,
                         onTap: () {
@@ -450,8 +450,8 @@ class HomeDashboardScreen extends StatelessWidget {
   }) {
     final matrix = viewModel.audioDeviceMatrixService?.matrix;
     final dspLabel = matrix != null
-        ? '${(matrix.sampleRate / 1000).toStringAsFixed(1)} kHz · 24-bit · Buffer: ${matrix.bufferSize} (${(matrix.bufferSize / matrix.sampleRate * 1000.0).toStringAsFixed(1)} ms) · RingBuffer 16k'
-        : '48.0 kHz · 24-bit · Buffer: 256 (5.3 ms) · RingBuffer 16k';
+        ? 'Medido: ${(matrix.sampleRate / 1000).toStringAsFixed(1)} kHz · 24-bit · Buffer: ${matrix.bufferSize} (${(matrix.bufferSize / matrix.sampleRate * 1000.0).toStringAsFixed(1)} ms) · RingBuffer 16k'
+        : 'Predeterminado (sin lectura): 48.0 kHz · 24-bit · Buffer: 256 (latencia desconocida)';
 
     return Container(
       decoration: BoxDecoration(

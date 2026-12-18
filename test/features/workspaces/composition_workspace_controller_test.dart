@@ -38,7 +38,12 @@ class _ViewModel implements TunerViewModel {
   @override
   void clearSelectedScoreNote() => clearedSelections++;
   @override
-  void deleteScoreNote({required int measureIndex, required int startTick}) {
+  void deleteScoreNote({
+    required int measureIndex,
+    required int startTick,
+    int? voice,
+    int? staff,
+  }) {
     deletedNotes.add((measure: measureIndex, tick: startTick));
   }
 
@@ -49,6 +54,8 @@ class _ViewModel implements TunerViewModel {
     required int durationTicks,
     required String noteName,
     bool playAudibleFeedback = true,
+    int voice = 1,
+    int staff = 1,
   }) {
     insertedNotes.add((
       measure: measureIndex,

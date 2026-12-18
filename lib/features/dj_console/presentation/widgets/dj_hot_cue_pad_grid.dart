@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../../core/drag_drop/domain/studio_drag_payload.dart';
 import '../../../../core/drag_drop/domain/studio_drop_action.dart';
@@ -116,12 +117,37 @@ class DjHotCuePadGrid extends StatelessWidget {
             onPointerDown: (_) => onBeginHotCueHold!(slot),
             onPointerUp: (_) => onEndHotCueHold!(slot),
             onPointerCancel: (_) => onEndHotCueHold!(slot),
-            child: button,
+            child: Focus(
+              canRequestFocus: false,
+              onKeyEvent: (_, event) {
+                final key = event.logicalKey;
+                final isActivationKey =
+                    key == LogicalKeyboardKey.enter ||
+                    key == LogicalKeyboardKey.numpadEnter ||
+                    key == LogicalKeyboardKey.space;
+                if (!isActivationKey) return KeyEventResult.ignored;
+                if (event is KeyDownEvent) {
+                  onBeginHotCueHold!(slot);
+                  return KeyEventResult.handled;
+                }
+                if (event is KeyUpEvent) {
+                  onEndHotCueHold!(slot);
+                  return KeyEventResult.handled;
+                }
+                if (event is KeyRepeatEvent) {
+                  return KeyEventResult.handled;
+                }
+                return KeyEventResult.ignored;
+              },
+              child: button,
+            ),
           )
         : button;
     Widget pad = Tooltip(
       message: isSet
-          ? '${style.label} · mantener para borrar'
+          ? (slipHoldEnabled
+                ? '${style.label} · Slip: mantener para preescucha temporal (desactiva Slip para borrar)'
+                : '${style.label} · mantener para borrar')
           : 'Hot Cue $slot',
       child: Semantics(
         label: 'Deck $deckId, Hot Cue $slot',

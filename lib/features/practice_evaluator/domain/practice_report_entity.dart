@@ -180,8 +180,9 @@ class PracticeReportEntity {
       instrumentName:
           map['instrumentName'] as String? ?? 'Instrumento Estándar',
       timestamp: map['timestamp'] != null
-          ? DateTime.tryParse(map['timestamp'] as String) ?? DateTime.now()
-          : DateTime.now(),
+          ? DateTime.tryParse(map['timestamp'] as String) ??
+                DateTime.fromMillisecondsSinceEpoch(0, isUtc: true)
+          : DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       totalNotes: map['totalNotes'] as int? ?? 0,
       hitNotes: map['hitNotes'] as int? ?? 0,
       pitchAccuracyPercentage:

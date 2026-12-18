@@ -1,3 +1,5 @@
+import 'package:tunner/core/music_domain/note_entity.dart';
+
 /// Categorías didácticas de las lecciones guiadas de práctica instrumental.
 enum GuidedLessonCategory {
   fundamentals,
@@ -83,12 +85,16 @@ class GuidedLessonStepEntity {
   }
 
   factory GuidedLessonStepEntity.fromJson(Map<String, dynamic> json) {
+    final noteName = json['targetNoteName'] as String? ?? '--';
+    final rawFreq = (json['targetFrequencyHz'] as num?)?.toDouble();
+    final derivedFreq = (rawFreq != null && rawFreq > 0.0)
+        ? rawFreq
+        : NoteEntity.frequencyForNote(noteName);
     return GuidedLessonStepEntity(
       stepIndex: (json['stepIndex'] as num?)?.toInt() ?? 0,
       instruction: json['instruction'] as String? ?? '',
-      targetNoteName: json['targetNoteName'] as String? ?? '--',
-      targetFrequencyHz:
-          (json['targetFrequencyHz'] as num?)?.toDouble() ?? 440.0,
+      targetNoteName: noteName,
+      targetFrequencyHz: derivedFreq > 0.0 ? derivedFreq : 0.0,
       targetDurationSeconds:
           (json['targetDurationSeconds'] as num?)?.toDouble() ?? 2.0,
       toleranceCents: (json['toleranceCents'] as num?)?.toDouble() ?? 10.0,

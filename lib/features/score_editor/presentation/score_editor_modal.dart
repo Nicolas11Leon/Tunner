@@ -38,6 +38,8 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
   int _selectedMeasureIndex = 0;
   int _selectedStartTick = 0;
   int _selectedDurationTicks = 4; // Negra por defecto
+  int? _selectedVoice;
+  int? _selectedStaff;
   String _selectedBaseNote = "Do";
   String _selectedAccidental = ""; // "", "#", "b"
   int _selectedOctave = 4;
@@ -63,6 +65,8 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
           final note = vm.currentMeasureNotes[selectedIndex];
           _selectedStartTick = note.startTick;
           _selectedDurationTicks = note.durationTicks;
+          _selectedVoice = note.voice;
+          _selectedStaff = note.staff;
           if (note.isRest || note.noteName == "--") {
             _isRestMode = true;
           } else {
@@ -86,6 +90,29 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
     return "$_selectedBaseNote$_selectedAccidental$_selectedOctave";
   }
 
+  void _advanceCursorAfterInsert(
+    TunerViewModel vm,
+    int safeMeasureIndex,
+    int totalTicks,
+  ) {
+    final nextTick = _selectedStartTick + _selectedDurationTicks;
+    if (nextTick >= totalTicks) {
+      final nextMeasureIndex = safeMeasureIndex + 1;
+      if (nextMeasureIndex >= vm.activePackage.totalMeasures) {
+        vm.addScoreMeasure();
+      }
+      vm.selectMeasure(nextMeasureIndex);
+      setState(() {
+        _selectedMeasureIndex = nextMeasureIndex;
+        _selectedStartTick = 0;
+      });
+      return;
+    }
+    setState(() {
+      _selectedStartTick = nextTick.clamp(0, math.max(0, totalTicks - 1));
+    });
+  }
+
   void _insertCurrentNote(
     TunerViewModel vm,
     int safeMeasureIndex,
@@ -100,11 +127,10 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
         startTick: _selectedStartTick,
         durationTicks: _selectedDurationTicks,
         noteNames: notesToInsert,
+        voice: _selectedVoice ?? 1,
+        staff: _selectedStaff ?? 1,
       );
-      setState(() {
-        _selectedStartTick = (_selectedStartTick + _selectedDurationTicks)
-            .clamp(0, math.max(0, totalTicks - 1));
-      });
+      _advanceCursorAfterInsert(vm, safeMeasureIndex, totalTicks);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -121,13 +147,10 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
       startTick: _selectedStartTick,
       durationTicks: _selectedDurationTicks,
       noteName: _currentFormattedNoteName,
+      voice: _selectedVoice ?? 1,
+      staff: _selectedStaff ?? 1,
     );
-    setState(() {
-      _selectedStartTick = (_selectedStartTick + _selectedDurationTicks).clamp(
-        0,
-        math.max(0, totalTicks - 1),
-      );
-    });
+    _advanceCursorAfterInsert(vm, safeMeasureIndex, totalTicks);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -145,9 +168,6 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
     required String Function(String savedPath) buildMessage,
     String? clipboardText,
   }) async {
-    if (clipboardText != null) {
-      unawaited(Clipboard.setData(ClipboardData(text: clipboardText)));
-    }
     final fileName =
         'tunner_score_${DateTime.now().millisecondsSinceEpoch}.$extension';
     String savedPath = '';
@@ -160,14 +180,55 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
     } catch (e) {
       exportError = e;
     }
+    Object? clipboardError;
+    if (clipboardText != null) {
+      try {
+        await Clipboard.setData(
+          ClipboardData(text: clipboardText),
+        ).timeout(const Duration(milliseconds: 500));
+      } catch (e) {
+        clipboardError = e;
+      }
+    }
     if (!mounted) return;
-    final message = exportError != null
-        ? (clipboardText != null
-              ? "${buildMessage('')} (error al guardar en disco: $exportError)"
-              : "Error al guardar archivo .$extension en disco: $exportError")
-        : buildMessage(savedPath);
+    final statusParts = <String>[];
+    if (exportError == null) {
+      statusParts.add(buildMessage(savedPath));
+    } else {
+      statusParts.add('Error al guardar .$extension en disco: $exportError');
+    }
+    if (clipboardText != null) {
+      statusParts.add(
+        clipboardError == null
+            ? 'Copiado al portapapeles.'
+            : 'No se pudo copiar al portapapeles ($clipboardError).',
+      );
+    }
+    SnackBarAction? retryAction;
+    if (exportError != null && clipboardError == null) {
+      retryAction = SnackBarAction(
+        label: 'Reintentar guardado',
+        onPressed: () => unawaited(
+          _exportScoreToFile(
+            vm: vm,
+            extension: extension,
+            bytes: bytes,
+            buildMessage: buildMessage,
+          ),
+        ),
+      );
+    } else if (clipboardError != null && clipboardText != null) {
+      retryAction = SnackBarAction(
+        label: 'Reintentar copia',
+        onPressed: () => unawaited(Clipboard.setData(ClipboardData(text: clipboardText))),
+      );
+    }
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
+      SnackBar(
+        content: Text(statusParts.join(' ')),
+        action: retryAction,
+        duration: const Duration(seconds: 3),
+      ),
     );
   }
 
@@ -656,6 +717,8 @@ class _ScoreEditorModalState extends State<ScoreEditorModal> {
                                   vm.deleteScoreNote(
                                     measureIndex: safeMeasureIndex,
                                     startTick: _selectedStartTick,
+                                    voice: _selectedVoice,
+                                    staff: _selectedStaff,
                                   );
                                 },
                               ),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/core/theme/tunner_theme.dart';
 import 'package:tunner/features/customization/presentation/theme_customization_modal.dart';
@@ -231,4 +232,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(viewModel.currentMeasureTimeSignature.toString(), '3/4');
   });
+
+  testWidgets(
+    'Export palette keeps dialog open and reports error if clipboard copy fails (TF-CU01)',
+    (tester) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            if (call.method == 'Clipboard.setData') {
+              throw PlatformException(code: 'DENIED', message: 'denied');
+            }
+            return null;
+          });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+
+      final viewModel = TunerViewModel(
+        pitchService: FakePitchService(),
+        metronomeService: FakeMetroService(),
+      );
+      addTearDown(viewModel.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: ThemeCustomizationModal(viewModel: viewModel)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Exportar Tema Activo (JSON)'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Copiar al Portapapeles'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Copiar al Portapapeles'), findsOneWidget);
+      expect(
+        find.textContaining('No se pudo copiar al portapapeles'),
+        findsOneWidget,
+      );
+    },
+  );
 }

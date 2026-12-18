@@ -261,5 +261,52 @@ void main() {
         expect(viewModel.deckA.stems.isBassMuted, isFalse);
       },
     );
+
+    testWidgets(
+      'Sampler pad drop rejects unreadable WAV and preserves existing pad sample (TF-DJ07)',
+      (tester) async {
+        await _pumpModularWorkstation(
+          tester,
+          viewModel: viewModel,
+          patchbay: patchbay,
+          router: router,
+          sessionController: sessionController,
+          undoStack: undoStack,
+        );
+
+        final targetPad = DjSamplerPadType.values.first;
+        final originalSample = Float32List.fromList([0.25, -0.25, 0.5, -0.5]);
+        viewModel.triggerSamplerBuffer(originalSample, pad: targetPad);
+
+        final corruptPayload = StudioDragPayload(
+          id: 'corrupt-wav',
+          kind: StudioDragPayloadKind.audioFile,
+          title: 'corrupt.wav',
+          extension: 'wav',
+          bytes: Uint8List.fromList([0, 1, 2, 3, 4]),
+        );
+
+        final corruptResult = await router.dispatch(
+          corruptPayload,
+          'dj_sampler_pad_${targetPad.name}',
+        );
+        await tester.pump();
+
+        expect(corruptResult.success, isFalse);
+        expect(viewModel.lastSamplerBuffer, orderedEquals(originalSample));
+
+        final effectPayload = StudioDragPayload(
+          id: 'pad-fx-riser',
+          kind: StudioDragPayloadKind.mediaClip,
+          title: 'Transition SFX',
+        );
+        final fxResult = await router.dispatch(
+          effectPayload,
+          'dj_sampler_pad_${targetPad.name}',
+        );
+        await tester.pump();
+        expect(fxResult.success, isTrue);
+      },
+    );
   });
 }

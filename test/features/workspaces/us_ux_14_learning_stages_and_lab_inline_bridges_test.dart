@@ -267,5 +267,39 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'Execute and Evaluate stage badges are mutually exclusive when practice mode is active (TF-ES01)',
+      (tester) async {
+        await tester.pumpWidget(
+          wrapWithTestShell(
+            () => LearningPracticeWorkspaceView(
+              viewModel: viewModel,
+              palette: TunnerThemePalette.obsidianStudio,
+              onOpenInstrumentModal: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        viewModel.toggleMetronome();
+        viewModel.togglePracticeMode();
+        await tester.pump();
+
+        final executeBadge = tester.widget<Container>(
+          find.byKey(const Key('practice_stage_execute_badge')),
+        );
+        final evaluateBadge = tester.widget<Container>(
+          find.byKey(const Key('practice_stage_evaluate_badge')),
+        );
+        final executeDecoration = executeBadge.decoration! as BoxDecoration;
+        final evaluateDecoration = evaluateBadge.decoration! as BoxDecoration;
+
+        expect(
+          executeDecoration.color,
+          isNot(equals(evaluateDecoration.color)),
+        );
+      },
+    );
   });
 }

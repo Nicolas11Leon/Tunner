@@ -136,12 +136,29 @@ class DjTrackSynthesizer {
     return buffer;
   }
 
+  static int resolveFullSongDurationMs(
+    SongPackage song, {
+    int fallbackMs = 16000,
+  }) {
+    if (song.score.measures.isEmpty) return fallbackMs;
+    final double bpm = song.defaultBpm.toDouble().clamp(40.0, 240.0);
+    final double totalBeats = song.score.measures.fold<double>(
+      0.0,
+      (sum, m) =>
+          sum + (m.timeSignature.numerator * (4.0 / m.timeSignature.denominator)),
+    );
+    if (totalBeats <= 0) return fallbackMs;
+    return (totalBeats * 60000.0 / bpm).round().clamp(1000, 600000);
+  }
+
   Float32List synthesizeSongPackageTrack(
     SongPackage song, {
     required String deckId,
-    int durationMs = 16000,
+    int? durationMs,
   }) {
-    final numSamples = (sampleRate * (durationMs / 1000.0)).round();
+    final int effectiveDurationMs =
+        durationMs ?? resolveFullSongDurationMs(song);
+    final numSamples = (sampleRate * (effectiveDurationMs / 1000.0)).round();
     final buffer = Float32List(numSamples);
     final double bpm = song.defaultBpm.toDouble().clamp(40.0, 240.0);
     final double secondsPerBeat = 60.0 / bpm;
@@ -160,11 +177,7 @@ class DjTrackSynthesizer {
         : 16.0;
     final double loopBeats = math.max(phraseDurationBeats, 8.0);
 
-    final titleLower = song.title.toLowerCase();
-    final isWaltz =
-        song.initialTimeSignature.numerator == 3 ||
-        titleLower.contains('elisa') ||
-        titleLower.contains('elise');
+    final isWaltz = song.initialTimeSignature.numerator == 3;
 
     for (int i = 0; i < numSamples; i++) {
       final double t = i / sampleRate;

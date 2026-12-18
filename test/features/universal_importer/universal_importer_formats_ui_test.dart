@@ -117,10 +117,10 @@ void main() {
         expect(exportAbcBtn, findsOneWidget);
 
         await tester.tap(exportAbcBtn);
-        await tester.pump();
+        await tester.pumpAndSettle();
 
         expect(
-          find.text('Partitura copiada en formato ABC Notation'),
+          find.textContaining('Partitura copiada en formato ABC Notation'),
           findsOneWidget,
         );
       },

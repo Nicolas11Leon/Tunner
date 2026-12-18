@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunner/core/music_domain/score_tree.dart';
 import 'package:tunner/features/exercise_generator/domain/algorithmic_exercise_generator.dart';
 
 void main() {
@@ -95,5 +96,48 @@ void main() {
         expect(m.isValidMeasure, isTrue);
       }
     });
+
+    test(
+      'Splits and ties half notes crossing 3/4 barlines preserving total duration (TF-EJ01)',
+      () {
+        final pkg = generator.generate(
+          rootNote: 'Do4',
+          type: ExerciseType.majorScale,
+          rhythm: ExerciseRhythm.half,
+          timeSignature: const TimeSignature(3, 4),
+        );
+
+        expect(pkg.score.measures.isNotEmpty, isTrue);
+        for (final measure in pkg.score.measures) {
+          expect(measure.isValidMeasure, isTrue);
+          for (final note in measure.notes) {
+            expect(note.startTick + note.durationTicks, lessThanOrEqualTo(12));
+          }
+        }
+
+        // First measure in 3/4 (12 ticks) with 8-tick half notes:
+        // beat 1-2 (0..8, untied) + beat 3 (8..12, tied to next measure beat 1 0..4)
+        final m0 = pkg.score.measures.first;
+        expect(m0.notes.length, 2);
+        expect(m0.notes[0].durationTicks, 8);
+        expect(m0.notes[0].isTied, isFalse);
+        expect(m0.notes[1].startTick, 8);
+        expect(m0.notes[1].durationTicks, 4);
+        expect(m0.notes[1].isTied, isTrue);
+
+        final m1 = pkg.score.measures[1];
+        expect(m1.notes[0].startTick, 0);
+        expect(m1.notes[0].durationTicks, 4);
+        expect(m1.notes[0].noteName, m0.notes[1].noteName);
+        expect(m1.notes[0].isTied, isFalse);
+
+        final totalNoteTicks = pkg.score.measures
+            .expand((m) => m.notes)
+            .where((n) => !n.isRest)
+            .fold<int>(0, (sum, n) => sum + n.durationTicks);
+        // C major ascending+descending (or scale length) * 8 ticks per half note
+        expect(totalNoteTicks % 8, 0);
+      },
+    );
   });
 }

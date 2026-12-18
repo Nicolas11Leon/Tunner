@@ -212,6 +212,12 @@ class _AudioOnboardingDialogState extends State<AudioOnboardingDialog> {
           ),
         ),
         actions: [
+          if (_error != null)
+            TextButton(
+              key: const Key('audio_onboarding_continue_without_saving_btn'),
+              onPressed: _busy ? null : () => Navigator.of(context).pop(),
+              child: const Text('Continuar sin guardar'),
+            ),
           TextButton(
             onPressed: _busy
                 ? null

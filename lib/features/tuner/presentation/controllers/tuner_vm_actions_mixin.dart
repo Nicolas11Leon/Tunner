@@ -339,12 +339,16 @@ mixin TunerVmActionsMixin on TunerVmBase {
     required int durationTicks,
     required String noteName,
     bool playAudibleFeedback = true,
+    int voice = 1,
+    int staff = 1,
   }) => scoreWorkspaceCtrl.insertOrUpdateScoreNote(
     measureIndex: measureIndex,
     startTick: startTick,
     durationTicks: durationTicks,
     noteName: noteName,
     playAudibleFeedback: playAudibleFeedback,
+    voice: voice,
+    staff: staff,
   );
   void insertScoreChordNotes({
     required int measureIndex,
@@ -352,18 +356,28 @@ mixin TunerVmActionsMixin on TunerVmBase {
     required int durationTicks,
     required List<String> noteNames,
     bool playAudibleFeedback = true,
+    int voice = 1,
+    int staff = 1,
   }) => scoreWorkspaceCtrl.insertScoreChordNotes(
     measureIndex: measureIndex,
     startTick: startTick,
     durationTicks: durationTicks,
     noteNames: noteNames,
     playAudibleFeedback: playAudibleFeedback,
+    voice: voice,
+    staff: staff,
   );
-  void deleteScoreNote({required int measureIndex, required int startTick}) =>
-      scoreWorkspaceCtrl.deleteScoreNote(
-        measureIndex: measureIndex,
-        startTick: startTick,
-      );
+  void deleteScoreNote({
+    required int measureIndex,
+    required int startTick,
+    int? voice,
+    int? staff,
+  }) => scoreWorkspaceCtrl.deleteScoreNote(
+    measureIndex: measureIndex,
+    startTick: startTick,
+    voice: voice,
+    staff: staff,
+  );
   void undoScoreEdit() => scoreWorkspaceCtrl.undoScoreEdit();
   void redoScoreEdit() => scoreWorkspaceCtrl.redoScoreEdit();
   void fillScoreMeasureRests(int index) =>
@@ -652,21 +666,12 @@ mixin TunerVmActionsMixin on TunerVmBase {
     StudioDropAction action,
     StudioDropModifier modifier, {
     bool forceAppend = false,
-  }) => scoreWorkspaceCtrl.handleNotationDrop(
-    payload,
-    action,
-    modifier,
-    forceAppend: forceAppend,
-  );
+  }) => scoreWorkspaceCtrl.handleNotationDrop(payload, action, modifier, forceAppend: forceAppend);
   Future<StudioDropExecutionResult> handleAudioTranscriptionDrop(
     StudioDragPayload payload,
     StudioDropAction action,
     StudioDropModifier modifier,
-  ) => scoreWorkspaceCtrl.handleAudioTranscriptionDrop(
-    payload,
-    action,
-    modifier,
-  );
+  ) => scoreWorkspaceCtrl.handleAudioTranscriptionDrop(payload, action, modifier);
   Future<StudioDropExecutionResult> handleVocalAutotuneDrop(
     StudioDragPayload payload,
     StudioDropAction action,
@@ -677,19 +682,11 @@ mixin TunerVmActionsMixin on TunerVmBase {
     StudioDragPayload payload,
     StudioDropAction action,
     StudioDropModifier modifier,
-  ) => pedagogySessionCtrl.handlePracticeEvaluatorDrop(
-    payload,
-    action,
-    modifier,
-  );
-  void resetMinusOneEvaluations() =>
-      vmCtx.vocalPedagogyController.resetMinusOneEvaluations();
-  void setHeadphonesConnected(bool connected) =>
-      vmCtx.vocalPedagogyController.setHeadphonesConnected(connected);
+  ) => pedagogySessionCtrl.handlePracticeEvaluatorDrop(payload, action, modifier);
+  void resetMinusOneEvaluations() => vmCtx.vocalPedagogyController.resetMinusOneEvaluations();
+  void setHeadphonesConnected(bool connected) => vmCtx.vocalPedagogyController.setHeadphonesConnected(connected);
   void updateHardwareEndpoints(List<HardwareAudioEndpoint> endpoints) =>
       vmCtx.vocalPedagogyController.updateHardwareEndpoints(endpoints);
-  String getLiveMonitoringSafetyWarning() =>
-      vmCtx.vocalPedagogyController.getLiveMonitoringSafetyWarning();
-  void setAdaptiveAecEnabled(bool enabled) =>
-      audioDspCtrl.setAdaptiveAecEnabled(enabled);
+  String getLiveMonitoringSafetyWarning() => vmCtx.vocalPedagogyController.getLiveMonitoringSafetyWarning();
+  void setAdaptiveAecEnabled(bool enabled) => audioDspCtrl.setAdaptiveAecEnabled(enabled);
 }

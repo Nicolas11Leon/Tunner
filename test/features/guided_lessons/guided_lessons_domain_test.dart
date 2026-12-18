@@ -213,5 +213,88 @@ void main() {
       expect(p?.currentStepIndex, 1);
       expect(p?.sustainedSeconds, 0.0);
     });
+
+    test(
+      '1s silence interrupts 2s sustained note while brief 0.125s gap is tolerated (TF-LE01)',
+      () {
+        const twoSecondLesson = GuidedLessonEntity(
+          id: 'two_sec_lesson',
+          title: 'Sostener La4 2s',
+          description: 'TF-LE01',
+          category: GuidedLessonCategory.fundamentals,
+          difficulty: 'Principiante',
+          steps: [
+            GuidedLessonStepEntity(
+              stepIndex: 0,
+              instruction: 'Sostén La4 por 2 s',
+              targetNoteName: 'La4',
+              targetFrequencyHz: 440.0,
+              targetDurationSeconds: 2.0,
+              toleranceCents: 10.0,
+              feedbackTip: 'Mantén el tono estable',
+            ),
+          ],
+        );
+        evaluator.startLesson(twoSecondLesson); // Step 0: La4, 2.0s
+
+        // 1.0s of La4 at 8 samples/s (0.125s per sample)
+        for (int i = 0; i < 8; i++) {
+          evaluator.evaluateSample(
+            frequencyHz: 440.0,
+            cents: 0.0,
+            detectedNoteName: 'La4',
+            deltaSeconds: 0.125,
+          );
+        }
+        expect(evaluator.activeProgress?.sustainedSeconds, closeTo(1.0, 1e-6));
+
+        // Brief 0.125s silence gap is tolerated
+        evaluator.evaluateSample(
+          frequencyHz: 0.0,
+          cents: 0.0,
+          detectedNoteName: '--',
+          deltaSeconds: 0.125,
+        );
+        expect(evaluator.activeProgress?.sustainedSeconds, closeTo(1.0, 1e-6));
+
+        // 1.0s silence (8 * 0.125s) interrupts sustain
+        for (int i = 0; i < 8; i++) {
+          evaluator.evaluateSample(
+            frequencyHz: 0.0,
+            cents: 0.0,
+            detectedNoteName: '--',
+            deltaSeconds: 0.125,
+          );
+        }
+        expect(evaluator.activeProgress?.sustainedSeconds, 0.0);
+        expect(evaluator.activeProgress?.currentStepIndex, 0);
+
+        // Next 1.0s of La4 reaches 1.0s, NOT 2.0s completion
+        for (int i = 0; i < 8; i++) {
+          evaluator.evaluateSample(
+            frequencyHz: 440.0,
+            cents: 0.0,
+            detectedNoteName: 'La4',
+            deltaSeconds: 0.125,
+          );
+        }
+        expect(evaluator.activeProgress?.currentStepIndex, 0);
+        expect(evaluator.activeProgress?.sustainedSeconds, closeTo(1.0, 1e-6));
+      },
+    );
+
+    test(
+      'GuidedLessonStepEntity.fromJson derives Do4 frequency instead of 440Hz when missing (TF-LE02)',
+      () {
+        final step = GuidedLessonStepEntity.fromJson({
+          'stepIndex': 0,
+          'instruction': 'Toca Do4',
+          'targetNoteName': 'Do4',
+        });
+
+        expect(step.targetNoteName, 'Do4');
+        expect(step.targetFrequencyHz, closeTo(261.63, 0.5));
+      },
+    );
   });
 }

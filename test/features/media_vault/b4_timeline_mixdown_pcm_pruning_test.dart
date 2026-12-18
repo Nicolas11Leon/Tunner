@@ -193,5 +193,32 @@ void main() {
       }
       expect(wav.samples[100], greaterThan(0.99));
     });
+
+    test(
+      'mezcla final rechaza recursos ausentes sin insertar tono de sustitucion (TF-MV01)',
+      () {
+        final project = TimelineProjectEntity(
+          projectId: 'p_missing',
+          title: 'Final Missing Test',
+          tracks: [
+            TimelineTrackEntity(
+              trackId: 't1',
+              name: 'Main',
+              kind: TimelineTrackKind.deckA,
+              clips: [_clip('c', 'sinPcm')],
+            ),
+          ],
+        );
+        final result = TimelineMixdownIsolateHelper.renderWavMixdownSync(
+          project: project,
+          assetsById: const {},
+          fileName: 'final.wav',
+          allowMissingAssetPlaceholder: false,
+        );
+        expect(result.success, isFalse);
+        expect(result.bytes, isEmpty);
+        expect(result.message, contains('sinPcm'));
+      },
+    );
   });
 }

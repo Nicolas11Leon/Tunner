@@ -5,9 +5,15 @@ import 'guided_lesson_entity.dart';
 /// Valida en tiempo real si el instrumentista emite la nota objetivo, mide la desviación
 /// en cents y acumula el tiempo de sostenimiento continuo hasta completar cada paso.
 class GuidedLessonEvaluator {
+  /// Tolerancia máxima a cortes breves o respiraciones antes de reiniciar
+  /// el contador de sostenimiento continuo. Una pausa igual o superior a
+  /// este umbral (p. ej. 1 segundo) interrumpe la continuidad solicitada.
+  static const double maxBriefSilenceGapSeconds = 0.25;
+
   GuidedLessonProgressEntity? _progress;
   int _evaluatedSamplesCount = 0;
   double _accumulatedAccuracySum = 0.0;
+  double _accumulatedSilenceSeconds = 0.0;
 
   GuidedLessonEvaluator();
 
@@ -21,6 +27,7 @@ class GuidedLessonEvaluator {
   }) {
     _evaluatedSamplesCount = 0;
     _accumulatedAccuracySum = 0.0;
+    _accumulatedSilenceSeconds = 0.0;
 
     // Si se proporciona una tolerancia adaptativa (del perfil pedagógico), ajustarla a los pasos
     final List<GuidedLessonStepEntity> adaptedSteps;
@@ -54,6 +61,7 @@ class GuidedLessonEvaluator {
 
   /// Interrumpe el sostenimiento sin perder los pasos completados.
   void resetSustain() {
+    _accumulatedSilenceSeconds = 0.0;
     if (_progress != null && !_progress!.isLessonComplete) {
       _progress = _progress!.copyWith(
         sustainedSeconds: 0,
@@ -67,6 +75,7 @@ class GuidedLessonEvaluator {
     _progress = null;
     _evaluatedSamplesCount = 0;
     _accumulatedAccuracySum = 0.0;
+    _accumulatedSilenceSeconds = 0.0;
   }
 
   /// Evalúa una muestra de afinación en tiempo real y actualiza el progreso.
@@ -87,8 +96,17 @@ class GuidedLessonEvaluator {
     if (frequencyHz <= 20.0 ||
         detectedNoteName.isEmpty ||
         detectedNoteName == '--') {
+      _accumulatedSilenceSeconds += deltaSeconds;
+      if (_accumulatedSilenceSeconds >= maxBriefSilenceGapSeconds &&
+          _progress!.sustainedSeconds > 0.0) {
+        _progress = _progress!.copyWith(
+          sustainedSeconds: 0.0,
+          isStepComplete: false,
+        );
+      }
       return _progress;
     }
+    _accumulatedSilenceSeconds = 0.0;
 
     // Verificar correspondencia de nota musical
     final bool noteMatches = _matchesTargetNote(
