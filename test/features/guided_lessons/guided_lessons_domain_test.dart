@@ -282,5 +282,19 @@ void main() {
         expect(evaluator.activeProgress?.sustainedSeconds, closeTo(1.0, 1e-6));
       },
     );
+
+    test(
+      'GuidedLessonStepEntity.fromJson derives Do4 frequency instead of 440Hz when missing (TF-LE02)',
+      () {
+        final step = GuidedLessonStepEntity.fromJson({
+          'stepIndex': 0,
+          'instruction': 'Toca Do4',
+          'targetNoteName': 'Do4',
+        });
+
+        expect(step.targetNoteName, 'Do4');
+        expect(step.targetFrequencyHz, closeTo(261.63, 0.5));
+      },
+    );
   });
 }
