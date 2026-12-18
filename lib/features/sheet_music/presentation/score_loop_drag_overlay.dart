@@ -31,7 +31,32 @@ class _ScoreLoopDragBarState extends State<ScoreLoopDragBar> {
   @override
   void initState() {
     super.initState();
-    _committed = widget.initialRange;
+    _committed = _sanitizeRange(widget.initialRange, widget.measureCount);
+  }
+
+  @override
+  void didUpdateWidget(covariant ScoreLoopDragBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialRange != oldWidget.initialRange) {
+      _committed = _sanitizeRange(widget.initialRange, widget.measureCount);
+    } else if (_committed != null &&
+        _sanitizeRange(_committed, widget.measureCount) == null) {
+      _committed = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onLoopCleared?.call();
+      });
+    }
+  }
+
+  static ScoreMeasureLoopRange? _sanitizeRange(
+    ScoreMeasureLoopRange? range,
+    int measureCount,
+  ) {
+    if (range == null || measureCount <= 0) return null;
+    if (range.startMeasureIndex < 0 || range.endMeasureIndex >= measureCount) {
+      return null;
+    }
+    return range;
   }
 
   @override
