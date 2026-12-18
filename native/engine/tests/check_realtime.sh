@@ -74,3 +74,7 @@ cc -std=c11 -D_GNU_SOURCE -O1 -Wall -Wextra -I"$engine_dir" \
   "$engine_dir/tests/input_hotswap_test.c" "$engine_dir"/tunner_*.c "$repo_root/native/dsp/tunner_aec.c" \
   -lm -ldl -pthread -o "$probe_dir/input_hotswap_test"
 "$probe_dir/input_hotswap_test"
+cc -std=c11 -D_GNU_SOURCE -O1 -Wall -Wextra -I"$engine_dir" \
+  "$engine_dir/tests/dj_stems_isolation_test.c" "$engine_dir"/tunner_*.c \
+  -lm -ldl -pthread -o "$probe_dir/dj_stems_isolation_test"
+"$probe_dir/dj_stems_isolation_test"
