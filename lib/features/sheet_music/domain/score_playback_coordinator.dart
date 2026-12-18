@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../../../core/domain/theory/theory.dart';
 import '../../audio_synthesizer/domain/polyphonic/polyphonic_voice_pool.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
+import 'score_dynamics_engine.dart';
 
 /// Coordinador de reproducción y audición acústica entre el árbol jerárquico de partitura
 /// ([HierarchicalScore]), el grupo de voces de síntesis ([PolyphonicVoicePool]) y el transporte maestro.
@@ -34,6 +35,7 @@ class ScorePlaybackCoordinator {
 
   HierarchicalScore? _activeScore;
   TempoMap? _tempoMapOverride;
+  ScoreDynamicsTimeline? _dynamicsTimeline;
   final Map<int, Timer> _activePreviewTimers = {};
 
   // Callbacks de notificación
@@ -98,6 +100,14 @@ class ScorePlaybackCoordinator {
     _loopEndMeasureIndex = null;
     _loopIterationCount = 0;
   }
+
+  /// Configures a [ScoreDynamicsTimeline] (pp..fff, crescendo, diminuendo)
+  /// to modulate note-on velocities during score playback.
+  void setDynamicsTimeline(ScoreDynamicsTimeline? timeline) {
+    _dynamicsTimeline = timeline;
+  }
+
+  ScoreDynamicsTimeline? get dynamicsTimeline => _dynamicsTimeline;
 
   /// Activa o desactiva el modo Wait-For-Note (Espera Activa estilo Yousician/SmartMusic).
   void setWaitForNoteMode(bool enabled) {
@@ -321,11 +331,23 @@ class ScorePlaybackCoordinator {
     }
 
     // 2. Despachar noteOn para notas que inician en este sub-tick
+    final timelineVelocity =
+        _dynamicsTimeline?.velocityAt(
+          measureIndex: _currentMeasureIndex,
+          subTick: _currentSubTick,
+          ticksPerMeasure: currentMeasure.expectedTotalTicks,
+        ) ??
+        0.85;
     for (final note in currentMeasure.notes) {
       if (!note.isRest && note.startTick == _currentSubTick) {
         final midi = noteNameToMidi(note.noteName);
         if (midi >= 0) {
-          voicePool.noteOn(midi, 0.85);
+          final vel = note.dynamicMarking != null
+              ? ScoreDynamicLevel.parse(note.dynamicMarking!).normalizedGain
+              : (note.velocity != null
+                    ? (note.velocity! / 127.0).clamp(0.0, 1.0)
+                    : timelineVelocity);
+          voicePool.noteOn(midi, vel);
         }
       }
     }
