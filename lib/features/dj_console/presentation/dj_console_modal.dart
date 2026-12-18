@@ -24,13 +24,16 @@ import 'dj_beatgrid_editor.dart';
 import 'dj_deck_patchbay_bridge.dart';
 import 'dj_interactive_keymap_visualizer_modal.dart';
 import 'dj_keymap_editor_modal.dart';
+import 'dj_midi_controller_modal.dart';
 import 'dj_pro_workstation_panel.dart';
 import 'dj_track_loader_modal.dart';
 import 'dj_vertical_channel_strip.dart';
 import 'dj_visual_mapping_overlay.dart';
+import 'widgets/dj_beat_fx_panel.dart';
 import 'widgets/dj_session_recorder_controls.dart';
 import 'widgets/dj_hot_cue_pad_grid.dart';
 import 'widgets/dj_quantize_button.dart';
+import 'widgets/dj_slip_mode_button.dart';
 import 'vector_jog_wheel.dart';
 
 part 'dj_console_modal_decks.dart';
@@ -450,6 +453,13 @@ class _DjConsoleModalState extends State<DjConsoleModal> {
                               DjSessionRecorderControls(
                                 viewModel: vm,
                                 tokens: tokens,
+                              ),
+                              const SizedBox(width: 8),
+                              DjMidiControllerModal.buildOpenButton(
+                                context,
+                                vm,
+                                palette,
+                                tokens.accentPrimary,
                               ),
                               const SizedBox(width: 8),
                               ElevatedButton.icon(

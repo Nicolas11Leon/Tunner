@@ -107,6 +107,7 @@ typedef struct TunnerTrack {
     TunnerBipolarFilter filter;
     TunnerBinauralPanner binaural_panner;
     TunnerStereoDelay* delay;
+    TunnerDjBeatFx* beat_fx;
     TunnerSincResampler* sinc;
     TunnerWsolaStretcher* wsola;
     float* deck_buf_l;

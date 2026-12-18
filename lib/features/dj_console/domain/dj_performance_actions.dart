@@ -25,19 +25,27 @@ extension DjPerformanceActions on DjPerformanceOrchestrator {
         resetPitch('A');
         break;
       case DjAction.deckANudgeForward:
+        final nextNudgeAFwd = (_deckA.currentPositionMs + 50).clamp(
+          0,
+          _deckA.durationMs,
+        );
         _deckA = _deckA.copyWith(
-          currentPositionMs: (_deckA.currentPositionMs + 50).clamp(
-            0,
-            _deckA.durationMs,
-          ),
+          currentPositionMs: nextNudgeAFwd,
+          slipPositionMs: _deckA.isSlipModeActive
+              ? _deckA.slipPositionMs
+              : nextNudgeAFwd,
         );
         break;
       case DjAction.deckANudgeBackward:
+        final nextNudgeABack = (_deckA.currentPositionMs - 50).clamp(
+          0,
+          _deckA.durationMs,
+        );
         _deckA = _deckA.copyWith(
-          currentPositionMs: (_deckA.currentPositionMs - 50).clamp(
-            0,
-            _deckA.durationMs,
-          ),
+          currentPositionMs: nextNudgeABack,
+          slipPositionMs: _deckA.isSlipModeActive
+              ? _deckA.slipPositionMs
+              : nextNudgeABack,
         );
         break;
       case DjAction.deckAHotCue1:
@@ -94,19 +102,27 @@ extension DjPerformanceActions on DjPerformanceOrchestrator {
         resetPitch('B');
         break;
       case DjAction.deckBNudgeForward:
+        final nextNudgeBFwd = (_deckB.currentPositionMs + 50).clamp(
+          0,
+          _deckB.durationMs,
+        );
         _deckB = _deckB.copyWith(
-          currentPositionMs: (_deckB.currentPositionMs + 50).clamp(
-            0,
-            _deckB.durationMs,
-          ),
+          currentPositionMs: nextNudgeBFwd,
+          slipPositionMs: _deckB.isSlipModeActive
+              ? _deckB.slipPositionMs
+              : nextNudgeBFwd,
         );
         break;
       case DjAction.deckBNudgeBackward:
+        final nextNudgeBBack = (_deckB.currentPositionMs - 50).clamp(
+          0,
+          _deckB.durationMs,
+        );
         _deckB = _deckB.copyWith(
-          currentPositionMs: (_deckB.currentPositionMs - 50).clamp(
-            0,
-            _deckB.durationMs,
-          ),
+          currentPositionMs: nextNudgeBBack,
+          slipPositionMs: _deckB.isSlipModeActive
+              ? _deckB.slipPositionMs
+              : nextNudgeBBack,
         );
         break;
       case DjAction.deckBHotCue1:
@@ -553,16 +569,41 @@ extension DjPerformanceActions on DjPerformanceOrchestrator {
     });
   }
 
+  /// Marks the start of a manual platter scratch gesture on [deckId].
+  void beginScratch(String deckId) {
+    _updateDeck(deckId, (deck) => deck.copyWith(isScratching: true));
+  }
+
+  /// Ends a manual platter scratch gesture and snaps to the Slip Mode ghost playhead if active.
+  void endScratch(String deckId) {
+    _updateDeck(deckId, (deck) {
+      final target = DjLoopAndSlipEngine.resolveSlipReleasePositionMs(
+        isSlipModeActive: deck.isSlipModeActive,
+        slipPositionMs: deck.slipPositionMs,
+        currentPositionMs: deck.currentPositionMs,
+        durationMs: deck.durationMs,
+      );
+      return deck.copyWith(isScratching: false, currentPositionMs: target);
+    });
+  }
+
   /// Advances deterministic playback for a playing deck, honoring Auto-Loops and Slip Mode.
   void advanceDeckPlayback(String deckId, int elapsedMs) {
     _updateDeck(deckId, (deck) {
       if (!deck.isPlaying) return deck;
       final scaledDelta = (elapsedMs * deck.pitchMultiplier).round();
-      var nextPos = (deck.currentPositionMs + scaledDelta).clamp(
+      final nextSlip = (deck.slipPositionMs + scaledDelta).clamp(
         0,
         deck.durationMs,
       );
-      final nextSlip = (deck.slipPositionMs + scaledDelta).clamp(
+      if (deck.isScratching) {
+        return deck.copyWith(
+          slipPositionMs: deck.isSlipModeActive
+              ? nextSlip
+              : deck.currentPositionMs,
+        );
+      }
+      var nextPos = (deck.currentPositionMs + scaledDelta).clamp(
         0,
         deck.durationMs,
       );
@@ -592,18 +633,58 @@ extension DjPerformanceActions on DjPerformanceOrchestrator {
     _sampler = _sampler.copyWith(masterVolume: volume.clamp(0.0, 1.0));
   }
 
-  /// Starts Smart Automix with automatic Bass-Swap transition.
+  /// Starts Smart Automix with Camelot harmonic alignment, phrase sync, and Bass-Swap.
   void startSmartAutomix(
     AutomixDirection direction, {
     int durationBars = 8,
     bool enableBassSwap = true,
+    bool allowPitchAlign = true,
+    bool alignToPhrase = false,
+    bool enableTempoRamp = false,
+    int phraseBars = 8,
   }) {
+    final isAToB = direction == AutomixDirection.deckAToDeckB;
+    final outgoing = isAToB ? _deckA : _deckB;
+    final incoming = isAToB ? _deckB : _deckA;
+    final incomingId = isAToB ? 'B' : 'A';
+
     _automix = _automix.start(
       direction: direction,
       durationBars: durationBars,
       enableBassSwap: enableBassSwap,
+      outgoingCamelotKey: outgoing.effectiveCamelotKey.code,
+      incomingCamelotKey: incoming.effectiveCamelotKey.code,
+      allowPitchAlign: allowPitchAlign,
+      outgoingBeatGrid: outgoing.beatGrid,
+      outgoingPositionMs: outgoing.currentPositionMs,
+      phraseBars: phraseBars,
+      alignToPhrase: alignToPhrase,
+      startBpm: outgoing.effectiveBpm,
+      targetBpm: incoming.effectiveBpm,
+      enableTempoRamp: enableTempoRamp,
     );
-    // Ensure both decks are playing during transition
+
+    if (_automix.strategy == AutomixTransitionStrategy.harmonicPitchAligned &&
+        _automix.appliedSemitoneShift != 0) {
+      _updateDeck(
+        incomingId,
+        (d) => d.copyWith(
+          pitchSemitonesShift:
+              d.pitchSemitonesShift + _automix.appliedSemitoneShift,
+        ),
+      );
+    }
+
+    if (alignToPhrase && !incoming.isPlaying && incoming.beatGrid.isValid) {
+      final alignedCue = DjSmartAutomixEngine.alignIncomingCueToPhrase(
+        incomingGrid: incoming.beatGrid,
+        currentCueMs: incoming.currentPositionMs,
+        phraseBars: phraseBars,
+        trackDurationMs: incoming.durationMs,
+      );
+      _updateDeck(incomingId, (d) => d.copyWith(currentPositionMs: alignedCue));
+    }
+
     if (!_deckA.isPlaying) togglePlay('A');
     if (!_deckB.isPlaying) togglePlay('B');
   }
@@ -613,18 +694,30 @@ extension DjPerformanceActions on DjPerformanceOrchestrator {
     _automix = _automix.cancel();
   }
 
-  /// Advances Smart Automix timeline, updating crossfader and Bass-Swap low EQ.
+  /// Advances Smart Automix timeline, updating crossfader, tempo ramp, and Bass-Swap low EQ.
   void advanceAutomix(int elapsedMs) {
     if (!_automix.isActive) return;
-    final refBpm = _automix.direction == AutomixDirection.deckAToDeckB
-        ? _deckA.effectiveBpm
-        : _deckB.effectiveBpm;
+    final isAToB = _automix.direction == AutomixDirection.deckAToDeckB;
+    final refBpm = isAToB ? _deckA.effectiveBpm : _deckB.effectiveBpm;
     _automix = _automix.advance(elapsedMs: elapsedMs, referenceBpm: refBpm);
+
+    if (_automix.isWaitingForPhrase) return;
 
     setCrossfaderPosition(_automix.crossfaderPosition, fromAutomix: true);
     if (_automix.enableBassSwap) {
       _deckA = _deckA.copyWith(gainLow: _automix.bassSwapGainLowA);
       _deckB = _deckB.copyWith(gainLow: _automix.bassSwapGainLowB);
+    }
+    if (_automix.enableTempoRamp) {
+      final outgoingId = isAToB ? 'A' : 'B';
+      _updateDeck(outgoingId, (d) {
+        if (d.bpm <= 0) return d;
+        final nextPitch = (_automix.currentTransitionBpm / d.bpm).clamp(
+          0.5,
+          2.0,
+        );
+        return d.copyWith(pitchMultiplier: nextPitch);
+      });
     }
   }
 

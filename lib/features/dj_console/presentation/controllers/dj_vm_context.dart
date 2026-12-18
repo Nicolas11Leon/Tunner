@@ -361,6 +361,17 @@ class DjVmContext {
         dryWet: fx.delayDryWet,
       ),
     );
+    unawaited(
+      player.setDeckBeatFx(
+        id,
+        type: fx.beatFxType,
+        active: fx.isBeatFxActive,
+        bpm: deck.effectiveBpm,
+        beatFactor: fx.beatFxDivision.factor,
+        dryWet: fx.beatFxDryWet,
+        param: fx.beatFxParam,
+      ),
+    );
     unawaited(player.setDeckReverbSend(id, sendLevel: fx.reverbSend));
   }
 

@@ -12,6 +12,7 @@ import '../../../core/audio/infrastructure/studio_audio_engine.dart';
 import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../audio_synthesizer/data/native_audio_engine_ffi.dart';
 import '../../audio_synthesizer/data/native_studio_audio_engine.dart';
+import '../domain/dj_channel_fx_entity.dart';
 import '../domain/dj_deck_audio_graph_port.dart';
 import '../domain/dj_cue_routing_port.dart';
 import '../domain/dj_cue_preview_port.dart';
@@ -461,6 +462,29 @@ class DjDeckAudioService
       delaySamples: delaySamples,
       feedback: feedback,
       dryWet: dryWet,
+    );
+  }
+
+  @override
+  Future<void> setDeckBeatFx(
+    String deckId, {
+    required DjBeatFxType type,
+    required bool active,
+    required double bpm,
+    required double beatFactor,
+    double dryWet = 0.50,
+    double param = 0.45,
+  }) async {
+    final g = _graphEngine;
+    if (g == null || !g.isNativeAvailable) return;
+    final track = _trackIndexFor(deckId);
+    g.setTrackBeatFxTiming(track, bpm: bpm, beatFactor: beatFactor);
+    g.setTrackBeatFx(
+      track,
+      effectType: type.nativeId,
+      active: active,
+      dryWet: dryWet,
+      param: param,
     );
   }
 

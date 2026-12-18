@@ -96,6 +96,19 @@ class DjLoopAndSlipEngine {
     return nextPositionMs;
   }
 
+  /// Resolves the target position when releasing a slip-capable performance
+  /// gesture (scratch, hot-cue hold, or loop exit).
+  static int resolveSlipReleasePositionMs({
+    required bool isSlipModeActive,
+    required int slipPositionMs,
+    required int currentPositionMs,
+    required int durationMs,
+  }) {
+    final maxMs = durationMs < 0 ? 0 : durationMs;
+    final target = isSlipModeActive ? slipPositionMs : currentPositionMs;
+    return target.clamp(0, maxMs);
+  }
+
   /// Formats a beat fraction into clean DJ hardware notation (e.g. '1/4', '4').
   static String formatBeatLabel(double beats) {
     if (beats >= 1.0) return '${beats.toInt()}';

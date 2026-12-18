@@ -268,21 +268,37 @@ class DjParallelWaveformPainter extends CustomPainter {
     }
 
     // Slip Mode phantom needle (if active)
+    final playX = xAt(deck.progressFraction);
     if (deck.isSlipModeActive && deck.durationMs > 0) {
       final slipX = xAt(
         (deck.slipPositionMs / deck.durationMs).clamp(0.0, 1.0),
       );
-      canvas.drawLine(
-        Offset(slipX, rect.top),
-        Offset(slipX, rect.bottom),
-        Paint()
-          ..color = tokens.accentWarning
-          ..strokeWidth = 2.0,
-      );
+      if (deck.slipPositionMs != deck.currentPositionMs) {
+        final spanLeft = math.min(playX, slipX);
+        final spanRight = math.max(playX, slipX);
+        canvas.drawRect(
+          Rect.fromLTRB(spanLeft, rect.top, spanRight, rect.bottom),
+          Paint()..color = tokens.accentWarning.withAlpha(38),
+        );
+      }
+      final ghostPaint = Paint()
+        ..color = tokens.accentWarning
+        ..strokeWidth = 2.0;
+      const dashLen = 4.0;
+      const gapLen = 3.0;
+      for (double y = rect.top; y < rect.bottom; y += dashLen + gapLen) {
+        final yEnd = math.min(y + dashLen, rect.bottom);
+        canvas.drawLine(Offset(slipX, y), Offset(slipX, yEnd), ghostPaint);
+      }
+      final cap = Path()
+        ..moveTo(slipX - 4, rect.top)
+        ..lineTo(slipX + 4, rect.top)
+        ..lineTo(slipX, rect.top + 6)
+        ..close();
+      canvas.drawPath(cap, Paint()..color = tokens.accentWarning);
     }
 
     // Playhead needle
-    final playX = xAt(deck.progressFraction);
     canvas.drawLine(
       Offset(playX, rect.top),
       Offset(playX, rect.bottom),

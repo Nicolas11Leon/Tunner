@@ -24,6 +24,7 @@ part 'dj_performance_actions.dart';
 /// auto-loops with Slip Mode, Sampler bank, Smart Automix, Split-Cue, and live recording.
 class DjPerformanceOrchestrator {
   final DjTrackHistory trackHistory = DjTrackHistory();
+  final Map<String, bool> _hotCueHoldWasPlaying = {};
   DjDeckEntity _deckA;
   DjDeckEntity _deckB;
   DjCrossfaderEntity _crossfader;
@@ -219,6 +220,7 @@ class DjPerformanceOrchestrator {
     String camelotKey = '8A',
   }) {
     trackHistory.trackLoaded(deckId);
+    _hotCueHoldWasPlaying.remove(deckId);
     final newDeck = DjDeckEntity(
       deckId: deckId,
       trackTitle: title,
@@ -370,6 +372,38 @@ class DjPerformanceOrchestrator {
     if (!wasPlaying && deck.isPlaying) trackHistory.started(deck);
   }
 
+  /// Engages a Hot Cue hold; when Slip Mode is active, releasing restores the ghost timeline.
+  void beginHotCueHold(String deckId, int cueIndex) {
+    if ((deckId != 'A' && deckId != 'B') ||
+        cueIndex < 1 ||
+        cueIndex > DjHotCueBank.slotCount) {
+      return;
+    }
+    final deck = deckId == 'A' ? _deckA : _deckB;
+    if (!deck.hotCues.containsKey(cueIndex)) {
+      triggerHotCue(deckId, cueIndex);
+      return;
+    }
+    _hotCueHoldWasPlaying.putIfAbsent(deckId, () => deck.isPlaying);
+    triggerHotCue(deckId, cueIndex);
+  }
+
+  /// Releases a Hot Cue hold and snaps back to the Slip Mode ghost playhead if active.
+  void endHotCueHold(String deckId, int cueIndex) {
+    final wasPlaying = _hotCueHoldWasPlaying.remove(deckId);
+    if (wasPlaying == null) return;
+    _updateDeck(deckId, (deck) {
+      if (!deck.isSlipModeActive) return deck;
+      final target = DjLoopAndSlipEngine.resolveSlipReleasePositionMs(
+        isSlipModeActive: true,
+        slipPositionMs: deck.slipPositionMs,
+        currentPositionMs: deck.currentPositionMs,
+        durationMs: deck.durationMs,
+      );
+      return deck.copyWith(currentPositionMs: target, isPlaying: wasPlaying);
+    });
+  }
+
   /// Clears a Hot Cue point.
   void clearHotCue(String deckId, int cueIndex) {
     if (deckId == 'A') {
@@ -472,6 +506,42 @@ class DjPerformanceOrchestrator {
       _fxA = _fxA.copyWith(delayFeedback: feedback, delayDryWet: dryWet);
     } else {
       _fxB = _fxB.copyWith(delayFeedback: feedback, delayDryWet: dryWet);
+    }
+  }
+
+  /// Toggles the BPM-synced Beat FX unit on/off for [deckId].
+  void toggleBeatFx(String deckId) {
+    if (deckId == 'A') {
+      _fxA = _fxA.copyWith(isBeatFxActive: !_fxA.isBeatFxActive);
+    } else {
+      _fxB = _fxB.copyWith(isBeatFxActive: !_fxB.isBeatFxActive);
+    }
+  }
+
+  /// Selects the active Beat FX algorithm for [deckId].
+  void setBeatFxType(String deckId, DjBeatFxType type) {
+    if (deckId == 'A') {
+      _fxA = _fxA.copyWith(beatFxType: type);
+    } else {
+      _fxB = _fxB.copyWith(beatFxType: type);
+    }
+  }
+
+  /// Sets the rhythmic beat division for Beat FX on [deckId].
+  void setBeatFxDivision(String deckId, DjBeatFxDivision division) {
+    if (deckId == 'A') {
+      _fxA = _fxA.copyWith(beatFxDivision: division);
+    } else {
+      _fxB = _fxB.copyWith(beatFxDivision: division);
+    }
+  }
+
+  /// Adjusts Beat FX dry/wet mix and algorithm parameter [0.0, 1.0].
+  void setBeatFxParams(String deckId, {double? dryWet, double? param}) {
+    if (deckId == 'A') {
+      _fxA = _fxA.copyWith(beatFxDryWet: dryWet, beatFxParam: param);
+    } else {
+      _fxB = _fxB.copyWith(beatFxDryWet: dryWet, beatFxParam: param);
     }
   }
 
@@ -664,6 +734,9 @@ class DjPerformanceOrchestrator {
       DjPerformanceActions(this).beatJump(deck, beats);
   void toggleSlipMode(String deck) =>
       DjPerformanceActions(this).toggleSlipMode(deck);
+  void beginScratch(String deck) =>
+      DjPerformanceActions(this).beginScratch(deck);
+  void endScratch(String deck) => DjPerformanceActions(this).endScratch(deck);
   void advanceDeckPlayback(String deck, int ms) =>
       DjPerformanceActions(this).advanceDeckPlayback(deck, ms);
   void triggerSamplerPad(DjSamplerPadType pad) =>
@@ -674,10 +747,18 @@ class DjPerformanceOrchestrator {
     AutomixDirection direction, {
     int durationBars = 8,
     bool enableBassSwap = true,
+    bool allowPitchAlign = true,
+    bool alignToPhrase = false,
+    bool enableTempoRamp = false,
+    int phraseBars = 8,
   }) => DjPerformanceActions(this).startSmartAutomix(
     direction,
     durationBars: durationBars,
     enableBassSwap: enableBassSwap,
+    allowPitchAlign: allowPitchAlign,
+    alignToPhrase: alignToPhrase,
+    enableTempoRamp: enableTempoRamp,
+    phraseBars: phraseBars,
   );
   void cancelSmartAutomix() => DjPerformanceActions(this).cancelSmartAutomix();
   void advanceAutomix(int ms) => DjPerformanceActions(this).advanceAutomix(ms);
