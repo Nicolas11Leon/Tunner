@@ -31,6 +31,7 @@ import 'dj_visual_mapping_overlay.dart';
 import 'widgets/dj_session_recorder_controls.dart';
 import 'widgets/dj_hot_cue_pad_grid.dart';
 import 'widgets/dj_quantize_button.dart';
+import 'widgets/dj_slip_mode_button.dart';
 import 'vector_jog_wheel.dart';
 
 part 'dj_console_modal_decks.dart';

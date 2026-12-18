@@ -28,6 +28,8 @@ class DjHotCuePadGrid extends StatelessWidget {
   final DjAction? momentaryLitAction;
   final void Function(int slot) onTriggerHotCue;
   final void Function(int slot) onClearHotCue;
+  final void Function(int slot)? onBeginHotCueHold;
+  final void Function(int slot)? onEndHotCueHold;
   final void Function(int slot, DjHotCueStyle style)? onEditHotCue;
   final DjHotCuePadDropHandler? onDropOnPad;
   final double verticalPadding;
@@ -41,6 +43,8 @@ class DjHotCuePadGrid extends StatelessWidget {
     required this.accentColor,
     required this.onTriggerHotCue,
     required this.onClearHotCue,
+    this.onBeginHotCueHold,
+    this.onEndHotCueHold,
     this.onEditHotCue,
     this.onDropOnPad,
     this.momentaryLitAction,
@@ -72,10 +76,15 @@ class DjHotCuePadGrid extends StatelessWidget {
         ? DjHotCueActions.deckA
         : DjHotCueActions.deckB;
     final lit = momentaryLitAction == actions[index];
+    final slipHoldEnabled =
+        deck.isSlipModeActive &&
+        isSet &&
+        onBeginHotCueHold != null &&
+        onEndHotCueHold != null;
     final button = OutlinedButton(
       key: Key('deck_${deckId}_hotcue_$index'),
-      onPressed: () => onTriggerHotCue(slot),
-      onLongPress: () => onClearHotCue(slot),
+      onPressed: slipHoldEnabled ? () {} : () => onTriggerHotCue(slot),
+      onLongPress: slipHoldEnabled ? null : () => onClearHotCue(slot),
       style: OutlinedButton.styleFrom(
         backgroundColor: lit
             ? color
@@ -102,6 +111,14 @@ class DjHotCuePadGrid extends StatelessWidget {
         ),
       ),
     );
+    final interactiveButton = slipHoldEnabled
+        ? Listener(
+            onPointerDown: (_) => onBeginHotCueHold!(slot),
+            onPointerUp: (_) => onEndHotCueHold!(slot),
+            onPointerCancel: (_) => onEndHotCueHold!(slot),
+            child: button,
+          )
+        : button;
     Widget pad = Tooltip(
       message: isSet
           ? '${style.label} · mantener para borrar'
@@ -110,7 +127,7 @@ class DjHotCuePadGrid extends StatelessWidget {
         label: 'Deck $deckId, Hot Cue $slot',
         value: isSet ? style.label : 'Sin asignar',
         button: true,
-        child: button,
+        child: interactiveButton,
       ),
     );
     if (isSet && onEditHotCue != null) {
