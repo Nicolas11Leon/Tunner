@@ -217,9 +217,9 @@ class VocalEvaluationResult {
       evaluationId: json['evaluationId'] as String? ?? 'vocal_eval',
       timestamp:
           DateTime.tryParse(json['timestamp'] as String? ?? '') ??
-          DateTime.now(),
+          DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       targetFrequencyHz:
-          (json['targetFrequencyHz'] as num?)?.toDouble() ?? 440.0,
+          (json['targetFrequencyHz'] as num?)?.toDouble() ?? 0.0,
       measuredMeanFrequencyHz:
           (json['measuredMeanFrequencyHz'] as num?)?.toDouble() ?? 0.0,
       centsDeviation: (json['centsDeviation'] as num?)?.toDouble() ?? 0.0,
