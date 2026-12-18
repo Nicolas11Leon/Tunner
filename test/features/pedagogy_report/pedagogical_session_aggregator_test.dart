@@ -276,5 +276,18 @@ void main() {
         expect(data.harmonicRatios, const [1.0, 0.5, 0.25]);
       },
     );
+
+    test(
+      'PedagogicalSessionData.fromJson marks empty report without level/date as missing data (TF-IN01)',
+      () {
+        final parsed = PedagogicalSessionData.fromJson({
+          'sessionTitle': 'Vacia',
+          'totalEvaluatedNotes': 0,
+        });
+
+        expect(parsed.masteryLevel, 'Sin datos');
+        expect(parsed.sessionDate.millisecondsSinceEpoch, 0);
+      },
+    );
   });
 }

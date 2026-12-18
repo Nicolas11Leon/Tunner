@@ -153,14 +153,15 @@ class PedagogicalSessionData {
     'recommendations': recommendations,
   };
 
-  factory PedagogicalSessionData.fromJson(Map<String, dynamic> json) =>
-      PedagogicalSessionData(
+  factory PedagogicalSessionData.fromJson(Map<String, dynamic> json) {
+    final totalNotes = json['totalEvaluatedNotes'] as int? ?? 0;
+    final parsedDate = DateTime.tryParse(json['sessionDate'] as String? ?? '');
+    return PedagogicalSessionData(
         sessionTitle: json['sessionTitle'] as String? ?? 'Sesión de Práctica',
         sessionDate:
-            DateTime.tryParse(json['sessionDate'] as String? ?? '') ??
-            DateTime.now(),
+            parsedDate ?? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
         duration: Duration(seconds: json['durationSeconds'] as int? ?? 0),
-        totalEvaluatedNotes: json['totalEvaluatedNotes'] as int? ?? 0,
+        totalEvaluatedNotes: totalNotes,
         inTuneNotesCount: json['inTuneNotesCount'] as int? ?? 0,
         tuningAccuracyPercentage:
             (json['tuningAccuracyPercentage'] as num?)?.toDouble() ?? 0.0,
@@ -186,7 +187,9 @@ class PedagogicalSessionData {
                 )
                 .toList() ??
             const [],
-        masteryLevel: json['masteryLevel'] as String? ?? 'Intermedio',
+        masteryLevel:
+            json['masteryLevel'] as String? ??
+            (totalNotes == 0 ? 'Sin datos' : 'Sin clasificar'),
         pedagogicalDiagnostic: json['pedagogicalDiagnostic'] as String? ?? '',
         recommendations:
             (json['recommendations'] as List<dynamic>?)
@@ -194,6 +197,7 @@ class PedagogicalSessionData {
                 .toList() ??
             const [],
       );
+  }
 }
 
 /// Parámetros de configuración para la emisión del reporte y certificado PDF.
