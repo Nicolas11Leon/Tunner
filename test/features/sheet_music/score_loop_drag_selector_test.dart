@@ -55,5 +55,63 @@ void main() {
       expect(loopEnd, 4);
       expect(find.text('Bucle A-B: C.2 - C.5'), findsOneWidget);
     });
+
+    testWidgets(
+      'Invalidates loop range when measureCount shrinks or external range is cleared (TF-PT01)',
+      (tester) async {
+        var clearedCalls = 0;
+        var currentMeasures = 6;
+        ScoreMeasureLoopRange? currentRange = const ScoreMeasureLoopRange(
+          startMeasureIndex: 1,
+          endMeasureIndex: 4,
+        );
+
+        late StateSetter setHostState;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: StatefulBuilder(
+                builder: (context, setState) {
+                  setHostState = setState;
+                  return ScoreLoopDragBar(
+                    measureCount: currentMeasures,
+                    initialRange: currentRange,
+                    onLoopCleared: () => clearedCalls++,
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+
+        expect(find.text('Bucle A-B: C.2 - C.5'), findsOneWidget);
+
+        // Shrink measure count to 2 -> range 2..5 is out of bounds and must clear
+        setHostState(() => currentMeasures = 2);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Bucle A-B: C.2 - C.5'), findsNothing);
+        expect(
+          find.text('Arrastra sobre los compases para Bucle A-B'),
+          findsOneWidget,
+        );
+        expect(clearedCalls, 1);
+
+        // External range set then cleared
+        setHostState(() {
+          currentMeasures = 6;
+          currentRange = const ScoreMeasureLoopRange(
+            startMeasureIndex: 0,
+            endMeasureIndex: 2,
+          );
+        });
+        await tester.pump();
+        expect(find.text('Bucle A-B: C.1 - C.3'), findsOneWidget);
+
+        setHostState(() => currentRange = null);
+        await tester.pump();
+        expect(find.text('Bucle A-B: C.1 - C.3'), findsNothing);
+      },
+    );
   });
 }
