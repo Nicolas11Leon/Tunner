@@ -360,5 +360,38 @@ void main() {
       );
       expect(find.byType(CustomPaint), findsWidgets);
     });
+
+    test(
+      'Slip Mode keeps second held hot cue active when first pad is released (TF-DJ04)',
+      () {
+        final orchestrator = DjPerformanceOrchestrator(
+          deckA: const DjDeckEntity(
+            deckId: 'A',
+            durationMs: 30000,
+            currentPositionMs: 5000,
+            isPlaying: false,
+            isSlipModeActive: true,
+            slipPositionMs: 5000,
+            hotCues: {1: 1000, 2: 2000},
+          ),
+        );
+
+        orchestrator.beginHotCueHold('A', 1);
+        expect(orchestrator.deckA.currentPositionMs, 1000);
+        expect(orchestrator.deckA.isPlaying, isTrue);
+
+        orchestrator.beginHotCueHold('A', 2);
+        expect(orchestrator.deckA.currentPositionMs, 2000);
+        expect(orchestrator.deckA.isPlaying, isTrue);
+
+        orchestrator.endHotCueHold('A', 1);
+        expect(orchestrator.deckA.currentPositionMs, 2000);
+        expect(orchestrator.deckA.isPlaying, isTrue);
+
+        orchestrator.endHotCueHold('A', 2);
+        expect(orchestrator.deckA.currentPositionMs, 5000);
+        expect(orchestrator.deckA.isPlaying, isFalse);
+      },
+    );
   });
 }

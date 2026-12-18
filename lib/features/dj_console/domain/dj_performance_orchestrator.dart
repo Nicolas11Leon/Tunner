@@ -25,6 +25,7 @@ part 'dj_performance_actions.dart';
 class DjPerformanceOrchestrator {
   final DjTrackHistory trackHistory = DjTrackHistory();
   final Map<String, bool> _hotCueHoldWasPlaying = {};
+  final Map<String, List<int>> _activeHotCueHolds = {};
   DjDeckEntity _deckA;
   DjDeckEntity _deckB;
   DjCrossfaderEntity _crossfader;
@@ -385,11 +386,18 @@ class DjPerformanceOrchestrator {
       return;
     }
     _hotCueHoldWasPlaying.putIfAbsent(deckId, () => deck.isPlaying);
+    final holds = _activeHotCueHolds.putIfAbsent(deckId, () => <int>[]);
+    holds.remove(cueIndex);
+    holds.add(cueIndex);
     triggerHotCue(deckId, cueIndex);
   }
 
   /// Releases a Hot Cue hold and snaps back to the Slip Mode ghost playhead if active.
   void endHotCueHold(String deckId, int cueIndex) {
+    final holds = _activeHotCueHolds[deckId];
+    if (holds == null || !holds.remove(cueIndex)) return;
+    if (holds.isNotEmpty) return;
+    _activeHotCueHolds.remove(deckId);
     final wasPlaying = _hotCueHoldWasPlaying.remove(deckId);
     if (wasPlaying == null) return;
     _updateDeck(deckId, (deck) {
