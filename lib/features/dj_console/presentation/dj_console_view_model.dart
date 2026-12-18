@@ -31,6 +31,7 @@ import '../domain/dj_keymap_profile_entity.dart';
 import '../domain/dj_live_mix_recorder_entity.dart';
 import '../domain/dj_performance_orchestrator.dart';
 import '../domain/dj_sampler_bank_entity.dart';
+import '../domain/dj_session_cue_sheet.dart';
 import '../domain/dj_skin_zone_entity.dart';
 import '../domain/dj_smart_automix_engine.dart';
 import '../domain/dj_stem_isolation_entity.dart';
@@ -161,6 +162,7 @@ class DjConsoleViewModel extends ChangeNotifier {
   double get rotationAngleA => _ctx.rotationAngleA;
   double get rotationAngleB => _ctx.rotationAngleB;
   Uint8List? get lastRecordedWavBytes => _ctx.lastRecordedWavBytes;
+  String? get lastRecordedCueSheet => _ctx.lastRecordedCueSheet;
   double getVuLevel(String deckId) => _ctx.getVuLevel(deckId);
   DjHardwareSkinEntity get activeSkin => _ctx.activeSkin;
   bool get isHardwareViewActive => _ctx.isHardwareViewActive;
@@ -335,14 +337,46 @@ class DjConsoleViewModel extends ChangeNotifier {
   );
   void setDeckReverbSend(String deckId, double sendLevel) =>
       _mixerFx.setDeckReverbSend(deckId, sendLevel);
-  void startRecording() => _mixerFx.startRecording();
+  void startRecording({DjSessionRecordingFormat? format}) =>
+      _mixerFx.startRecording(format: format);
+  void pauseRecording() => _mixerFx.pauseRecording();
+  void resumeRecording() => _mixerFx.resumeRecording();
+  void togglePauseRecording() => _mixerFx.togglePauseRecording();
+  void setRecordingFormat(DjSessionRecordingFormat format) =>
+      _mixerFx.setRecordingFormat(format);
+  void addRecordingCueMarker({
+    String? deckId,
+    String? title,
+    String? performer,
+  }) => _mixerFx.addRecordingCueMarker(
+    deckId: deckId,
+    title: title,
+    performer: performer,
+  );
+  String buildRecordingCueSheet({
+    String audioFileName = 'dj_session.wav',
+    String sessionTitle = 'Tunner Live DJ Set',
+    String sessionPerformer = 'Tunner DJ',
+  }) => _mixerFx.buildRecordingCueSheet(
+    audioFileName: audioFileName,
+    sessionTitle: sessionTitle,
+    sessionPerformer: sessionPerformer,
+  );
   Uint8List? stopRecording() => _mixerFx.stopRecording();
   void clearRecording() => _mixerFx.clearRecording();
   Future<bool> exportTrackHistory(DjTrackHistoryFormat format) =>
       _mixerFx.exportTrackHistory(format);
 
-  Future<bool> saveRecordingToDisk(String filePath) =>
-      _mixerFx.saveRecordingToDisk(filePath);
+  Future<bool> saveRecordingToDisk(
+    String filePath, {
+    bool includeCueSheet = true,
+  }) =>
+      _mixerFx.saveRecordingToDisk(filePath, includeCueSheet: includeCueSheet);
+  Future<bool> exportRecordingCueSheet(
+    String filePath, {
+    String? audioFileName,
+  }) =>
+      _mixerFx.exportRecordingCueSheet(filePath, audioFileName: audioFileName);
   void setDeckVolume(String deckId, double volume) =>
       _deckTransport.setDeckVolume(deckId, volume);
   void seekDeck(String deckId, int positionMs) =>

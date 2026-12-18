@@ -13,6 +13,7 @@ import 'dj_keymap_profile_entity.dart';
 import 'dj_live_mix_recorder_entity.dart';
 import 'dj_loop_and_slip_engine.dart';
 import 'dj_sampler_bank_entity.dart';
+import 'dj_session_cue_sheet.dart';
 import 'dj_smart_automix_engine.dart';
 import 'dj_stem_isolation_entity.dart';
 
@@ -34,6 +35,10 @@ class DjPerformanceOrchestrator {
   DjSamplerBankEntity _sampler;
   DjSmartAutomixEngine _automix;
   DjCueMonitorEntity _cueMonitor;
+  final int Function() _recordingClock;
+  String? _lastRecordedDominantDeckId;
+
+  static int _defaultRecordingClock() => DateTime.now().millisecondsSinceEpoch;
 
   DjPerformanceOrchestrator({
     DjDeckEntity? deckA,
@@ -47,6 +52,7 @@ class DjPerformanceOrchestrator {
     DjSamplerBankEntity? sampler,
     DjSmartAutomixEngine? automix,
     DjCueMonitorEntity? cueMonitor,
+    int Function()? recordingClock,
   }) : _deckA =
            deckA ??
            const DjDeckEntity(
@@ -72,7 +78,8 @@ class DjPerformanceOrchestrator {
        _recorder = recorder ?? const DjLiveMixRecorderEntity(),
        _sampler = sampler ?? const DjSamplerBankEntity(),
        _automix = automix ?? const DjSmartAutomixEngine(),
-       _cueMonitor = cueMonitor ?? const DjCueMonitorEntity();
+       _cueMonitor = cueMonitor ?? const DjCueMonitorEntity(),
+       _recordingClock = recordingClock ?? _defaultRecordingClock;
 
   DjDeckEntity get deckA => _deckA;
   DjDeckEntity get deckB => _deckB;
@@ -142,6 +149,16 @@ class DjPerformanceOrchestrator {
       _automix = _automix.cancel();
     }
     _crossfader = _crossfader.copyWith(position: position);
+    if (_recorder.isActivelyRecording) {
+      final pos = _crossfader.position;
+      if (pos >= 0.25 && _lastRecordedDominantDeckId != 'B') {
+        _lastRecordedDominantDeckId = 'B';
+        _recordDeckCueMarker(_deckB, source: 'crossfader');
+      } else if (pos <= -0.25 && _lastRecordedDominantDeckId != 'A') {
+        _lastRecordedDominantDeckId = 'A';
+        _recordDeckCueMarker(_deckA, source: 'crossfader');
+      }
+    }
   }
 
   /// Updates crossfader attenuation curve.
@@ -218,6 +235,15 @@ class DjPerformanceOrchestrator {
       _deckA = newDeck;
     } else {
       _deckB = newDeck;
+    }
+    if (_recorder.isActivelyRecording) {
+      final isAudible = deckId == 'A'
+          ? (_crossfader.position <= 0.5 || !_deckB.isPlaying)
+          : (_crossfader.position >= -0.5 || !_deckA.isPlaying);
+      if (isAudible) {
+        _lastRecordedDominantDeckId = deckId;
+        _recordDeckCueMarker(newDeck, source: 'track_load');
+      }
     }
   }
 
@@ -476,25 +502,90 @@ class DjPerformanceOrchestrator {
     }
   }
 
-  /// Starts live mix recording session.
-  void startRecording(int nowMs) {
-    _recorder = _recorder.start(nowMs);
+  DjDeckEntity _resolveDominantDeck() {
+    if (_deckA.isPlaying && !_deckB.isPlaying) return _deckA;
+    if (_deckB.isPlaying && !_deckA.isPlaying) return _deckB;
+    return _crossfader.position > 0.0 ? _deckB : _deckA;
   }
+
+  void _recordDeckCueMarker(
+    DjDeckEntity deck, {
+    required String source,
+    int? nowMs,
+  }) {
+    _recorder = _recorder.recordCueMarker(
+      deckId: deck.deckId,
+      title: deck.trackTitle,
+      performer: deck.artist,
+      nowMs: nowMs ?? _recordingClock(),
+      source: source,
+    );
+  }
+
+  /// Starts live mix recording session and logs the initial cue marker.
+  void startRecording(int nowMs, {DjSessionRecordingFormat? format}) {
+    _recorder = _recorder.start(nowMs, format: format);
+    final dominant = _resolveDominantDeck();
+    _lastRecordedDominantDeckId = dominant.deckId;
+    _recordDeckCueMarker(dominant, source: 'initial', nowMs: nowMs);
+  }
+
+  /// Pauses active live mix recording without closing the session.
+  void pauseRecording(int nowMs) => _recorder = _recorder.pause(nowMs);
+
+  /// Resumes a paused live mix recording session.
+  void resumeRecording(int nowMs) => _recorder = _recorder.resume(nowMs);
+
+  /// Updates the target lossless recording format.
+  void setRecordingFormat(DjSessionRecordingFormat format) =>
+      _recorder = _recorder.withFormat(format);
+
+  /// Appends a cue sheet marker at the current recording offset.
+  void addRecordingCueMarker({
+    required String title,
+    required String performer,
+    String deckId = '',
+    int? nowMs,
+    String source = 'manual',
+  }) {
+    _recorder = _recorder.recordCueMarker(
+      deckId: deckId,
+      title: title,
+      performer: performer,
+      nowMs: nowMs ?? _recordingClock(),
+      source: source,
+    );
+  }
+
+  /// Builds a standard `.cue` sheet string for the current/completed recording.
+  String buildRecordingCueSheet({
+    required String audioFileName,
+    String sessionTitle = 'Tunner Live DJ Set',
+    String sessionPerformer = 'Tunner DJ',
+  }) => DjSessionCueSheet(
+    audioFileName: audioFileName,
+    audioFileType: _recorder.format.cueFileType,
+    sessionTitle: sessionTitle,
+    sessionPerformer: sessionPerformer,
+    markers: _recorder.cueMarkers,
+  ).render();
 
   /// Appends an audio chunk to the active recording session.
   void appendRecordingChunk(Float32List chunk, int nowMs) {
-    if (_recorder.isRecording) {
+    if (_recorder.isActivelyRecording) {
       _recorder = _recorder.appendChunk(chunk, nowMs);
     }
   }
 
   /// Stops live mix recording.
   void stopRecording() {
+    _lastRecordedDominantDeckId = null;
     _recorder = _recorder.stop();
   }
 
   /// Clears recorded session.
   void clearRecording() {
+    _lastRecordedDominantDeckId = null;
     _recorder = _recorder.clear();
   }
 
