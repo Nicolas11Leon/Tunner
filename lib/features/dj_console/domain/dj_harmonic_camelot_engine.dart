@@ -1,6 +1,8 @@
-import 'dart:math' as math;
 import 'dart:typed_data';
-import '../../../core/domain/theory/theory.dart';
+import 'dj_camelot_tonal_profiler.dart';
+
+export 'dj_camelot_tonal_profiler.dart'
+    show CamelotDetectionProfile, CamelotKeyEstimation;
 
 /// Harmonic compatibility classification on the Camelot Wheel.
 enum CamelotCompatibility {
@@ -74,7 +76,7 @@ class CamelotScoredCandidate<T> {
 }
 
 /// Pure Dart harmonic mixing engine implementing the Camelot Wheel (1A-12B)
-/// and Krumhansl-Kessler chromatic key estimation.
+/// and calibrated Krumhansl-Kessler / Temperley / EDM chromatic key estimation.
 class DjHarmonicCamelotEngine {
   DjHarmonicCamelotEngine._();
 
@@ -253,36 +255,6 @@ class DjHarmonicCamelotEngine {
     ),
   ];
 
-  // Krumhansl-Kessler tonal pitch-class profiles (12 semitones from tonic)
-  static const List<double> _majorProfile = [
-    6.35,
-    2.23,
-    3.48,
-    2.33,
-    4.38,
-    4.09,
-    2.52,
-    5.19,
-    2.39,
-    3.66,
-    2.29,
-    2.88,
-  ];
-  static const List<double> _minorProfile = [
-    6.33,
-    2.68,
-    3.52,
-    5.38,
-    2.60,
-    3.53,
-    2.54,
-    4.75,
-    3.98,
-    2.69,
-    3.34,
-    3.17,
-  ];
-
   /// Finds a CamelotKey by code (e.g. '8A', '11B'). Falls back to '8A' (A minor).
   static CamelotKey findByCode(String code) {
     final normalized = code.trim().toUpperCase();
@@ -444,103 +416,98 @@ class DjHarmonicCamelotEngine {
     return delta;
   }
 
-  /// Estimates the musical key in Camelot notation from raw PCM samples
-  /// using a 12-bin chromagram via Goertzel resonance across octaves 2..4.
-  ///
-  /// For buffers longer than 2 seconds, samples multiple 1-second windows
-  /// distributed across the track (20%, 50%, 80% of available span) and
-  /// aggregates pitch-class energy to avoid bias from percussive or silent intros.
-  /// Short buffers (<= 2 seconds) analyze a single leading window for backward
-  /// compatibility.
   /// Estimates the musical key in Camelot notation from raw PCM samples,
   /// returning `wheel[7]` (`8A`) as a fallback if the signal is silent or unvoiced.
   static CamelotKey estimateCamelotKeyFromSamples(
     Float32List samples, {
     int sampleRate = 44100,
+    CamelotDetectionProfile profile = CamelotDetectionProfile.balanced,
   }) {
-    return estimateCamelotKeyOrNull(samples, sampleRate: sampleRate) ??
+    return estimateCamelotKeyOrNull(
+          samples,
+          sampleRate: sampleRate,
+          profile: profile,
+        ) ??
         wheel[7];
   }
 
   /// Truthful key estimation returning `null` when the buffer is silent
   /// (RMS below $-80\text{ dBFS} = 10^{-4}$), empty, or exhibits zero tonal
-  /// pitch-class correlation against all 24 Krumhansl-Kessler profiles.
+  /// pitch-class correlation against all 24 calibrated Camelot profiles.
   static CamelotKey? estimateCamelotKeyOrNull(
     Float32List samples, {
     int sampleRate = 44100,
+    CamelotDetectionProfile profile = CamelotDetectionProfile.balanced,
   }) {
-    if (samples.isEmpty || sampleRate <= 0) {
+    return estimateCamelotKeyWithConfidence(
+      samples,
+      sampleRate: sampleRate,
+      profile: profile,
+    )?.key;
+  }
+
+  /// Estimates the Camelot key together with confidence score, runner-up margin,
+  /// estimated A4 tuning deviation (cents), and calibrated 12-bin chromagram.
+  /// Returns `null` when the buffer is silent, empty, or lacks tonal correlation.
+  static CamelotKeyEstimation<CamelotKey>? estimateCamelotKeyWithConfidence(
+    Float32List samples, {
+    int sampleRate = 44100,
+    CamelotDetectionProfile profile = CamelotDetectionProfile.balanced,
+  }) {
+    final extracted = DjCamelotTonalProfiler.extractCalibratedChromagram(
+      samples,
+      sampleRate: sampleRate,
+      profile: profile,
+    );
+    if (extracted == null) {
       return null;
     }
 
-    // Silence threshold: 1e-4 linear (-80 dBFS), matching 16-bit noise floor.
-    double sumSq = 0.0;
-    for (int i = 0; i < samples.length; i++) {
-      final s = samples[i];
-      sumSq += s * s;
-    }
-    final double rms = math.sqrt(sumSq / samples.length);
-    if (rms < 1e-4) {
-      return null;
-    }
+    final majorProfile = DjCamelotTonalProfiler.tonalProfileFor(
+      profile,
+      isMinor: false,
+    );
+    final minorProfile = DjCamelotTonalProfiler.tonalProfileFor(
+      profile,
+      isMinor: true,
+    );
 
-    // 1-second Goertzel analysis window provides 1 Hz frequency resolution
-    final int windowLength = math.min(samples.length, sampleRate);
-    final List<int> windowOffsets;
-
-    if (samples.length <= sampleRate * 2) {
-      windowOffsets = const [0];
-    } else {
-      // Sample 3 windows distributed at 20%, 50%, and 80% of the valid start span
-      // to skip percussive intros/outros while keeping execution deterministic.
-      final int maxStart = samples.length - windowLength;
-      const List<double> windowPositions = [0.20, 0.50, 0.80];
-      windowOffsets = windowPositions
-          .map((ratio) => (maxStart * ratio).round().clamp(0, maxStart))
-          .toList(growable: false);
+    final double bassWeight;
+    switch (profile) {
+      case CamelotDetectionProfile.electronic:
+        bassWeight = 0.08;
+        break;
+      case CamelotDetectionProfile.balanced:
+        bassWeight = 0.07;
+        break;
+      case CamelotDetectionProfile.acoustic:
+        bassWeight = 0.02;
+        break;
     }
 
-    final chroma = List<double>.filled(12, 0.0);
-    double maxChroma = 0.0;
-
-    // Compute aggregated energy for each pitch class across octaves 2, 3, and 4 (MIDI 36..71)
-    for (int pitchClass = 0; pitchClass < 12; pitchClass++) {
-      double classEnergy = 0.0;
-      for (final startOffset in windowOffsets) {
-        for (int octave = 2; octave <= 4; octave++) {
-          final midiNote = (octave + 1) * 12 + pitchClass;
-          final freq = PitchConverter.midiToFrequency(midiNote);
-          classEnergy += _goertzelMagnitudeSquared(
-            samples,
-            startOffset,
-            windowLength,
-            freq,
-            sampleRate,
-          );
-        }
-      }
-      final val = math.sqrt(classEnergy / windowOffsets.length);
-      chroma[pitchClass] = val;
-      if (val > maxChroma) maxChroma = val;
-    }
-
-    if (maxChroma <= 1e-6) {
-      return null;
-    }
-
+    double bestScore = -double.infinity;
+    double secondBestScore = -double.infinity;
     double bestCorrelation = -double.infinity;
     CamelotKey? bestKey;
 
     for (final candidate in wheel) {
-      final profile = candidate.isMinor ? _minorProfile : _majorProfile;
-      final corr = _pearsonCorrelation(
-        chroma,
-        profile,
+      final tonalProfile = candidate.isMinor ? minorProfile : majorProfile;
+      final corr = DjCamelotTonalProfiler.pearsonCorrelation(
+        extracted.chroma,
+        tonalProfile,
         candidate.rootPitchClass,
       );
-      if (corr > bestCorrelation) {
+      final bassBonus =
+          bassWeight * extracted.bassChroma[candidate.rootPitchClass];
+      final score = corr + bassBonus;
+
+      if (score > bestScore) {
+        secondBestScore = bestScore;
+        bestScore = score;
         bestCorrelation = corr;
         bestKey = candidate;
+      } else if (score > secondBestScore) {
+        secondBestScore = score;
       }
     }
 
@@ -548,59 +515,24 @@ class DjHarmonicCamelotEngine {
       return null;
     }
 
-    return bestKey;
-  }
+    final double margin = secondBestScore.isFinite
+        ? (bestScore - secondBestScore).clamp(0.0, 1.0)
+        : 0.20;
+    final double normCorr = bestCorrelation.clamp(0.0, 1.0);
+    final double normMargin = (margin / 0.20).clamp(0.0, 1.0);
+    final double confidence = (0.70 * normCorr + 0.30 * normMargin).clamp(
+      0.0,
+      1.0,
+    );
 
-  static double _goertzelMagnitudeSquared(
-    Float32List samples,
-    int startOffset,
-    int length,
-    double targetFreq,
-    int sampleRate,
-  ) {
-    final k = (0.5 + ((length * targetFreq) / sampleRate)).floor();
-    final omega = (2.0 * math.pi * k) / length;
-    final coeff = 2.0 * math.cos(omega);
-
-    double q1 = 0.0;
-    double q2 = 0.0;
-    final int endOffset = startOffset + length;
-
-    for (int i = startOffset; i < endOffset; i++) {
-      final q0 = coeff * q1 - q2 + samples[i];
-      q2 = q1;
-      q1 = q0;
-    }
-
-    return (q1 * q1) + (q2 * q2) - (q1 * q2 * coeff);
-  }
-
-  static double _pearsonCorrelation(
-    List<double> chroma,
-    List<double> profile,
-    int rootOffset,
-  ) {
-    double sumX = 0.0;
-    double sumY = 0.0;
-    for (int i = 0; i < 12; i++) {
-      sumX += chroma[(rootOffset + i) % 12];
-      sumY += profile[i];
-    }
-    final meanX = sumX / 12.0;
-    final meanY = sumY / 12.0;
-
-    double num = 0.0;
-    double denX = 0.0;
-    double denY = 0.0;
-    for (int i = 0; i < 12; i++) {
-      final dx = chroma[(rootOffset + i) % 12] - meanX;
-      final dy = profile[i] - meanY;
-      num += dx * dy;
-      denX += dx * dx;
-      denY += dy * dy;
-    }
-
-    final den = math.sqrt(denX * denY);
-    return den > 1e-9 ? (num / den) : 0.0;
+    return CamelotKeyEstimation<CamelotKey>(
+      key: bestKey,
+      confidence: confidence,
+      correlation: bestCorrelation,
+      runnerUpMargin: margin,
+      estimatedTuningCents: extracted.tuningCents,
+      profile: profile,
+      chromagram: List<double>.unmodifiable(extracted.chroma),
+    );
   }
 }
