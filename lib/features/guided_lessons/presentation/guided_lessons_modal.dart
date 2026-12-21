@@ -9,6 +9,7 @@ import '../../../core/drag_drop/domain/studio_drop_action.dart';
 import '../../../core/drag_drop/domain/studio_drop_target_descriptor.dart';
 import '../../../core/drag_drop/presentation/studio_drop_zone_overlay.dart';
 import 'package:tunner/core/music_domain/note_entity.dart';
+import '../../tuner/presentation/tuner_acoustic_telemetry.dart';
 import '../../tuner_viewmodel.dart';
 import '../domain/guided_lesson_entity.dart';
 import 'study_plan_controls.dart';
@@ -185,12 +186,20 @@ class GuidedLessonsModal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final viewModel = context.read<TunerViewModel>();
+    final tokens = StudioThemeScope.tokensOf(context);
     final palette = context.select((TunerViewModel v) => v.currentPalette);
     final hasActive = context.select(
       (TunerViewModel v) => v.hasActiveGuidedLesson,
     );
     final progress = context.select(
       (TunerViewModel v) => v.activeLessonProgress,
+    );
+    final isRecording = context.select((TunerViewModel v) => v.isRecording);
+    final activeInstrument = context.select(
+      (TunerViewModel v) => v.activeInstrument,
+    );
+    final captureError = context.select(
+      (TunerViewModel v) => v.lastCaptureErrorMessage,
     );
 
     final dropDescriptor = StudioDropTargetDescriptor(
@@ -262,31 +271,40 @@ class GuidedLessonsModal extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          hasActive && progress != null
-                              ? progress.lesson.title
-                              : 'Lecciones Guiadas de Afinación',
-                          style: TextStyle(
-                            color: palette.textColor,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Text(
-                          hasActive && progress != null
-                              ? 'Paso ${progress.currentStepIndex + 1} de ${progress.lesson.totalSteps}: ${progress.currentStep.targetNoteName}'
-                              : 'Práctica estructurada con validación acústica continua',
-                          style: TextStyle(
-                            color: palette.textMutedColor,
-                            fontSize: 12,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
+                    child: ValueListenableBuilder<TunerAcousticTelemetry>(
+                      valueListenable: viewModel.telemetryListenable,
+                      builder: (context, _, _) {
+                        final liveProgress =
+                            viewModel.activeLessonProgress ?? progress;
+                        final liveActive =
+                            hasActive || viewModel.hasActiveGuidedLesson;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              liveActive && liveProgress != null
+                                  ? liveProgress.lesson.title
+                                  : 'Lecciones Guiadas de Afinación',
+                              style: TextStyle(
+                                color: palette.textColor,
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              liveActive && liveProgress != null
+                                  ? 'Paso ${liveProgress.currentStepIndex + 1} de ${liveProgress.lesson.totalSteps}: ${liveProgress.currentStep.targetNoteName}'
+                                  : 'Práctica estructurada con validación acústica continua',
+                              style: TextStyle(
+                                color: palette.textMutedColor,
+                                fontSize: 12,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -306,7 +324,7 @@ class GuidedLessonsModal extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          viewModel.activeInstrument.clef.symbol,
+                          activeInstrument.clef.symbol,
                           style: TextStyle(
                             color: palette.secondaryAccent,
                             fontSize: 14,
@@ -315,7 +333,7 @@ class GuidedLessonsModal extends StatelessWidget {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          viewModel.activeInstrument.name,
+                          activeInstrument.name,
                           style: TextStyle(
                             color: palette.secondaryAccent,
                             fontSize: 11,
@@ -325,21 +343,43 @@ class GuidedLessonsModal extends StatelessWidget {
                       ],
                     ),
                   ),
-                  IconButton(
-                    key: const Key('header_toggle_mic_btn'),
-                    tooltip: viewModel.isRecording
-                        ? 'Apagar Micrófono'
-                        : 'Activar Micrófono',
-                    icon: StudioIcon(
-                      viewModel.isRecording
-                          ? StudioIconId.audioMicOn
-                          : StudioIconId.audioMicOff,
-                      color: viewModel.isRecording
-                          ? palette.primaryAccent
-                          : palette.textMutedColor,
-                      tintCustomAsset: true,
-                    ),
-                    onPressed: () => viewModel.toggleRecording(),
+                  const SizedBox(width: 6),
+                  ValueListenableBuilder<TunerAcousticTelemetry>(
+                    valueListenable: viewModel.telemetryListenable,
+                    builder: (context, telemetry, _) {
+                      final liveRecording =
+                          isRecording || telemetry.isRecording;
+                      return Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          StudioStatusLed(
+                            key: const Key('guided_lessons_mic_status_led'),
+                            state: captureError != null
+                                ? StudioLedState.danger
+                                : (liveRecording
+                                      ? StudioLedState.success
+                                      : StudioLedState.off),
+                            size: 7.0,
+                          ),
+                          IconButton(
+                            key: const Key('header_toggle_mic_btn'),
+                            tooltip: liveRecording
+                                ? 'Apagar Micrófono'
+                                : 'Activar Micrófono',
+                            icon: StudioIcon(
+                              liveRecording
+                                  ? StudioIconId.audioMicOn
+                                  : StudioIconId.audioMicOff,
+                              color: liveRecording
+                                  ? palette.primaryAccent
+                                  : palette.textMutedColor,
+                              tintCustomAsset: true,
+                            ),
+                            onPressed: () => viewModel.toggleRecording(),
+                          ),
+                        ],
+                      );
+                    },
                   ),
                   IconButton(
                     key: const Key('close_guided_lessons_btn'),
@@ -358,6 +398,60 @@ class GuidedLessonsModal extends StatelessWidget {
               color: palette.staffLinesColor.withValues(alpha: 0.2),
               height: 1,
             ),
+            if (captureError != null && captureError.trim().isNotEmpty)
+              Container(
+                key: const Key('guided_lessons_capture_error_banner'),
+                width: double.infinity,
+                margin: const EdgeInsets.fromLTRB(20, 10, 20, 2),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: tokens.accentDanger.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(tokens.radiusMedium),
+                  border: Border.all(
+                    color: tokens.accentDanger.withValues(alpha: 0.5),
+                    width: tokens.borderWidth,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    StudioIcon(
+                      StudioIconId.uiPower,
+                      size: 16,
+                      color: tokens.accentDanger,
+                      tintCustomAsset: true,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        captureError,
+                        style: TextStyle(
+                          color: tokens.accentDanger,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      key: const Key(
+                        'guided_lessons_capture_error_dismiss_btn',
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      icon: StudioIcon(
+                        StudioIconId.uiCloseConfirm,
+                        size: 16,
+                        color: tokens.accentDanger,
+                        tintCustomAsset: true,
+                      ),
+                      onPressed: viewModel.clearCaptureErrorMessage,
+                    ),
+                  ],
+                ),
+              ),
 
             // Cuerpo dinámico: Vista Activa (incluye pantalla de completado) vs. Catálogo de Lecciones
             Expanded(
