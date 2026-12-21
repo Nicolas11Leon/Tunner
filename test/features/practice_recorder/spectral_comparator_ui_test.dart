@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:tunner/core/theme/tunner_theme.dart';
 import 'package:tunner/features/metronome/domain/i_metronome_service.dart';
+import 'package:tunner/features/persistence/domain/app_user_settings_entity.dart';
 import 'package:tunner/features/practice_recorder/domain/multitrack_session_entity.dart';
 import 'package:tunner/features/practice_recorder/domain/spectral_comparator_service.dart';
 import 'package:tunner/features/practice_recorder/presentation/practice_recorder_dock.dart';
@@ -157,6 +158,7 @@ void main() {
     testWidgets(
       'TunerScreen pedagogical chip opens spectral comparator modal',
       (tester) async {
+        viewModel.setDisplayMode(AppDisplayMode.conservatoryPro);
         await tester.pumpWidget(
           MaterialApp(
             home: ChangeNotifierProvider<TunerViewModel>.value(

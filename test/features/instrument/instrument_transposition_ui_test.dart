@@ -186,6 +186,7 @@ void main() {
     testWidgets(
       'Instrument modal displays clef, family, transposition and allows 1-tap score transposition',
       (tester) async {
+        viewModel.setDisplayMode(AppDisplayMode.conservatoryPro);
         await tester.pumpWidget(
           MaterialApp(
             home: ChangeNotifierProvider<TunerViewModel>.value(

@@ -5,6 +5,7 @@ import 'package:tunner/core/audio/infrastructure/memory_studio_audio_engine.dart
 import 'package:tunner/core/design_system/studio_design_system.dart';
 import 'package:tunner/features/audio_synthesizer/data/audio_synthesizer_service.dart';
 import 'package:tunner/features/navigation/presentation/home_dashboard_screen.dart';
+import 'package:tunner/features/persistence/domain/app_user_settings_entity.dart';
 import 'package:tunner/features/tuner/domain/i_pitch_detector_service.dart';
 import 'package:tunner/features/tuner/presentation/tuner_screen.dart';
 import 'package:tunner/features/tuner_viewmodel.dart';
@@ -100,6 +101,7 @@ void main() {
       tester,
     ) async {
       tallView(tester);
+      vm.setDisplayMode(AppDisplayMode.conservatoryPro);
       vm.setWorkspace(WorkspaceType.learning);
       await tester.pumpWidget(host(const TunerScreen()));
       await tester.pump(const Duration(milliseconds: 100));

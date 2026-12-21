@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:tunner/features/tuner_viewmodel.dart';
 import 'package:tunner/features/tuner_screen.dart';
 import 'package:tunner/features/pedagogy_profiles/domain/learner_profile_entity.dart';
+import 'package:tunner/features/persistence/domain/app_user_settings_entity.dart';
 import 'package:tunner/features/pedagogy_profiles/presentation/learner_profile_selector_modal.dart';
 import 'package:tunner/features/tuner/domain/i_pitch_detector_service.dart';
 import 'package:tunner/features/metronome/domain/i_metronome_service.dart';
@@ -123,6 +124,7 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
 
+      viewModel.setDisplayMode(AppDisplayMode.conservatoryPro);
       await tester.pumpWidget(
         createTestApp(viewModel, home: const TunerScreen()),
       );

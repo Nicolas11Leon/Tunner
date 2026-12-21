@@ -213,17 +213,17 @@ void main() {
       );
       await tester.pump();
 
-      // Initial state: Conservatory Pro mode
-      expect(find.byKey(const Key('pro_drone_modal_btn')), findsOneWidget);
-
-      // Switch to Essential mode
-      viewModel.setDisplayMode(AppDisplayMode.essential);
-      await tester.pump();
-
+      // Initial state: Essential mode
       expect(
         find.byKey(const Key('essential_drone_modal_btn')),
         findsOneWidget,
       );
+
+      // Switch to Conservatory Pro mode
+      viewModel.setDisplayMode(AppDisplayMode.conservatoryPro);
+      await tester.pump();
+
+      expect(find.byKey(const Key('pro_drone_modal_btn')), findsOneWidget);
 
       // Ensure any pending timer (such as silence debounce) is flushed before tearDown
       await tester.pump(const Duration(milliseconds: 70));

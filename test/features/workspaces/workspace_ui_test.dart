@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:tunner/features/persistence/data/memory_persistence_service.dart';
+import 'package:tunner/features/persistence/domain/app_user_settings_entity.dart';
 import 'package:tunner/features/tuner_screen.dart';
 import 'package:tunner/features/tuner_viewmodel.dart';
 import 'package:tunner/features/workspaces/domain/workspace_type.dart';
@@ -36,7 +38,13 @@ void main() {
       viewModel = TunerViewModel(
         pitchService: _FakePitchService(),
         metronomeService: _FakeMetroService(),
+        persistenceService: MemoryPersistenceService(
+          const AppUserSettingsEntity(
+            displayMode: AppDisplayMode.conservatoryPro,
+          ),
+        ),
       );
+      viewModel.setDisplayMode(AppDisplayMode.conservatoryPro);
     });
 
     Widget createTestApp() {
