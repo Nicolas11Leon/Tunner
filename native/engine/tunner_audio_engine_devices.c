@@ -369,16 +369,21 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_reconfigure(TunnerAudioEngine* engine
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_select_output_device(TunnerAudioEngine* engine, const char* device_id) {
     if (engine == NULL) return -1;
 #if TUNNER_HAS_MINIAUDIO
-    if (device_id != NULL) {
+    const int is_default_request =
+        (device_id == NULL || device_id[0] == '\0' ||
+         strcmp(device_id, "default") == 0);
+    if (!is_default_request) {
         snprintf(engine->selected_output_device_id, sizeof(engine->selected_output_device_id), "%s", device_id);
     } else {
         engine->selected_output_device_id[0] = '\0';
     }
     if (engine->device_initialized) {
-        int was_running = engine->device_initialized;
+        const int was_duplex = engine->duplex_requested;
         tunner_engine_stop_duplex(engine);
-        if (was_running) {
+        if (was_duplex) {
             tunner_engine_start_duplex(engine);
+        } else {
+            tunner_engine_start_playback(engine);
         }
     }
 #endif
