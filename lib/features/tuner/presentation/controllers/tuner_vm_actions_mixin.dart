@@ -511,6 +511,7 @@ mixin TunerVmActionsMixin on TunerVmBase {
       vmCtx.recorderController.seekPlayback(position);
   Future<void> setPlaybackSpeed(double speed) =>
       vmCtx.recorderController.setPlaybackSpeed(speed);
+  void clearPlaybackError() => vmCtx.recorderController.clearPlaybackError();
   void discardActiveRecording() =>
       vmCtx.recorderController.discardActiveRecording();
   void selectComparisonTakes({String? takeAId, String? takeBId}) => vmCtx

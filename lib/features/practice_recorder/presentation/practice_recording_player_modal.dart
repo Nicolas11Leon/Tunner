@@ -1,9 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import '../../../core/design_system/studio_design_system.dart';
 import 'package:provider/provider.dart';
+import '../../../core/design_system/studio_design_system.dart';
 import '../../tuner_viewmodel.dart';
+import '../domain/practice_recording_entity.dart';
 
 /// Modal de estudio para auto-escucha crítica (*Practice Recording Player Modal*).
 /// Ofrece visualización interactiva de la forma de onda acústica, selector de velocidad y scrubber táctil.
@@ -30,8 +31,37 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.read<TunerViewModel>();
-    final palette = context.select((TunerViewModel v) => v.currentPalette);
-    final recording = context.select((TunerViewModel v) => v.activeRecording);
+    final (
+      palette,
+      recording,
+      isPlayingAudio,
+      playbackPosition,
+      playbackDuration,
+      playbackSpeed,
+      playbackError,
+    ) = context
+        .select<
+          TunerViewModel,
+          (
+            TunnerThemePalette,
+            PracticeRecordingEntity?,
+            bool,
+            Duration,
+            Duration,
+            double,
+            String?,
+          )
+        >(
+          (v) => (
+            v.currentPalette,
+            v.activeRecording,
+            v.isPlayingAudio,
+            v.playbackPosition,
+            v.playbackDuration,
+            v.playbackSpeed,
+            v.playbackError,
+          ),
+        );
 
     if (recording == null) {
       return Container(
@@ -49,10 +79,13 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
       );
     }
 
-    final totalMs = recording.duration.inMilliseconds > 0
-        ? recording.duration.inMilliseconds
+    final effectiveDuration = recording.duration > Duration.zero
+        ? recording.duration
+        : playbackDuration;
+    final totalMs = effectiveDuration.inMilliseconds > 0
+        ? effectiveDuration.inMilliseconds
         : 1;
-    final progress = (vm.playbackPosition.inMilliseconds / totalMs).clamp(
+    final progress = (playbackPosition.inMilliseconds / totalMs).clamp(
       0.0,
       1.0,
     );
@@ -129,7 +162,7 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
               ),
               IconButton(
                 onPressed: () {
-                  if (vm.isPlayingAudio) {
+                  if (isPlayingAudio) {
                     unawaited(vm.pauseActiveRecording());
                   }
                   Navigator.of(context).pop();
@@ -177,6 +210,7 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
                     ),
                   ),
                   child: CustomPaint(
+                    key: const Key('playback_waveform_paint'),
                     painter: _WaveformPainter(
                       peaks: recording.waveformPeaks,
                       progress: progress,
@@ -210,19 +244,23 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                _formatDuration(vm.playbackPosition),
+                _formatDuration(playbackPosition),
+                key: const Key('playback_elapsed_time'),
                 style: TextStyle(
                   color: palette.primaryAccent,
                   fontWeight: FontWeight.bold,
                   fontSize: 12,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
               Text(
-                recording.formattedDuration,
+                _formatDuration(effectiveDuration),
+                key: const Key('playback_total_duration'),
                 style: TextStyle(
                   color: palette.textMutedColor,
                   fontWeight: FontWeight.w600,
                   fontSize: 12,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ],
@@ -240,26 +278,76 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
               const SizedBox(width: 8),
               _SpeedPill(
                 label: "0.75x",
-                isSelected: vm.playbackSpeed == 0.75,
+                isSelected: playbackSpeed == 0.75,
                 palette: palette,
-                onTap: () => vm.setPlaybackSpeed(0.75),
+                onTap: () => unawaited(vm.setPlaybackSpeed(0.75)),
               ),
               const SizedBox(width: 6),
               _SpeedPill(
                 label: "1.0x",
-                isSelected: vm.playbackSpeed == 1.0,
+                isSelected: playbackSpeed == 1.0,
                 palette: palette,
-                onTap: () => vm.setPlaybackSpeed(1.0),
+                onTap: () => unawaited(vm.setPlaybackSpeed(1.0)),
               ),
               const SizedBox(width: 6),
               _SpeedPill(
                 label: "1.25x",
-                isSelected: vm.playbackSpeed == 1.25,
+                isSelected: playbackSpeed == 1.25,
                 palette: palette,
-                onTap: () => vm.setPlaybackSpeed(1.25),
+                onTap: () => unawaited(vm.setPlaybackSpeed(1.25)),
               ),
             ],
           ),
+          if (playbackError != null && playbackError.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              key: const Key('playback_error_banner'),
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: palette.errorPitchColor.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: palette.errorPitchColor.withValues(alpha: 0.55),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.error_outline_rounded,
+                    color: palette.errorPitchColor,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      playbackError,
+                      style: TextStyle(
+                        color: palette.errorPitchColor,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    key: const Key('dismiss_playback_error_button'),
+                    tooltip: 'Cerrar aviso',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 28,
+                      minHeight: 28,
+                    ),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      color: palette.errorPitchColor,
+                      size: 16,
+                    ),
+                    onPressed: vm.clearPlaybackError,
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 20),
 
           // Controles de Transporte (Play / Pause / Replay) y Acciones
@@ -301,7 +389,7 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
                   GestureDetector(
                     key: const Key('play_pause_take_button'),
                     onTap: () {
-                      if (vm.isPlayingAudio) {
+                      if (isPlayingAudio) {
                         unawaited(vm.pauseActiveRecording());
                       } else {
                         unawaited(vm.playActiveRecording());
@@ -325,7 +413,7 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
                       ),
                       child: Center(
                         child: StudioIcon(
-                          vm.isPlayingAudio
+                          isPlayingAudio
                               ? StudioIconId.transportPause
                               : StudioIconId.transportPlay,
                           color: palette.brightness == Brightness.dark
@@ -519,6 +607,8 @@ class _WaveformPainter extends CustomPainter {
   bool shouldRepaint(covariant _WaveformPainter oldDelegate) {
     return oldDelegate.progress != progress ||
         oldDelegate.peaks != peaks ||
-        oldDelegate.activeColor != activeColor;
+        oldDelegate.activeColor != activeColor ||
+        oldDelegate.inactiveColor != inactiveColor ||
+        oldDelegate.playheadColor != playheadColor;
   }
 }

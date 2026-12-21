@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import '../../../core/audio/domain/i_studio_audio_channel.dart';
 import '../../../core/audio/domain/i_studio_audio_engine.dart';
+import '../../../core/audio/domain/studio_transport_status.dart';
 import '../../../core/audio/infrastructure/memory_studio_audio_engine.dart';
 import '../../../core/audio/infrastructure/studio_audio_channel.dart';
 import '../../../core/audio/infrastructure/studio_audio_engine.dart';
@@ -88,6 +89,11 @@ class AudioPlaybackService implements IAudioPlaybackService {
       title: 'Practice Take',
     );
     await _channel.play();
+    if (_channel.status == StudioTransportStatus.error) {
+      throw StateError(
+        'No se pudo reproducir el archivo de audio ($filePath).',
+      );
+    }
   }
 
   @override
