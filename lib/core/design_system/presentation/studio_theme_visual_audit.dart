@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:tunner/core/design_system/presentation/daylight_high_contrast_tokens.dart';
 import 'package:tunner/core/design_system/studio_design_tokens.dart';
 
 /// Pure WCAG contrast & theme completeness audit helper for visual regression
@@ -17,6 +18,7 @@ class StudioThemeVisualAudit {
     StudioDesignTokens.cyberpunkSynth,
     StudioDesignTokens.nordCrimson,
     StudioDesignTokens.conservatoryIvory,
+    DaylightHighContrastTokens.sunlightStudio,
   ];
 
   static double contrastRatio(Color fg, Color bg) {
