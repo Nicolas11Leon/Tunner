@@ -7,6 +7,7 @@ import '../../../design_system/domain/studio_icon_catalog.dart';
 import '../../../design_system/studio_design_tokens.dart';
 import '../../domain/audio_device_matrix_entity.dart';
 import '../../domain/i_studio_audio_device_matrix_service.dart';
+import '../../domain/studio_master_audio_mixer.dart';
 
 /// Panel de tira de canal maestro con vumetros estereo L/R, fader de ganancia,
 /// modificadores MUTE/DIM/MONO y grabacion directa del bus maestro.
@@ -24,8 +25,6 @@ class MasterStripPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final meter = matrixService.masterMeterData;
-
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -48,33 +47,72 @@ class MasterStripPanel extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 6),
-              Row(
-                children: [
-                  StudioStereoVuMeter(
-                    levelLeft: meter.leftRms,
-                    levelRight: meter.rightRms,
-                    peakLeft: (meter.leftPeakDb + 60.0) / 60.0,
-                    peakRight: (meter.rightPeakDb + 60.0) / 60.0,
-                    height: 110,
-                    width: 24,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  Text(
-                    '${meter.leftPeakDb.toStringAsFixed(1)} dB',
-                    style: TextStyle(
-                      color: meter.isClipping
-                          ? tokens.accentDanger
-                          : tokens.textSecondary,
-                      fontSize: 9,
-                      fontWeight: FontWeight.bold,
-                      fontFamily: 'monospace',
-                    ),
-                  ),
-                ],
+              StreamBuilder<StudioStereoLevelMeterData>(
+                stream: matrixService.masterMeterStream,
+                initialData: matrixService.masterMeterData,
+                builder: (context, snapshot) {
+                  final meter =
+                      snapshot.data ?? StudioStereoLevelMeterData.zero;
+                  final leftRmsDb = StudioMasterAudioMixer.dbFromLinearGain(
+                    meter.leftRms,
+                  );
+                  final rightRmsDb = StudioMasterAudioMixer.dbFromLinearGain(
+                    meter.rightRms,
+                  );
+                  final readoutColor = meter.isClipping
+                      ? tokens.accentDanger
+                      : tokens.textSecondary;
+
+                  return Column(
+                    children: [
+                      StudioStereoVuMeter(
+                        key: const Key('master_stereo_vu_meter'),
+                        levelLeft: meter.leftRms,
+                        levelRight: meter.rightRms,
+                        peakLeft: ((meter.leftPeakDb + 60.0) / 60.0).clamp(
+                          0.0,
+                          1.2,
+                        ),
+                        peakRight: ((meter.rightPeakDb + 60.0) / 60.0).clamp(
+                          0.0,
+                          1.2,
+                        ),
+                        height: 110,
+                        width: 24,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'L: ${meter.leftPeakDb.toStringAsFixed(1)} dB',
+                        key: const Key('master_vu_left_peak_db'),
+                        style: TextStyle(
+                          color: readoutColor,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                          fontFamily: 'monospace',
+                        ),
+                      ),
+                      Text(
+                        'R: ${meter.rightPeakDb.toStringAsFixed(1)} dB',
+                        key: const Key('master_vu_right_peak_db'),
+                        style: TextStyle(
+                          color: readoutColor,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                          fontFamily: 'monospace',
+                        ),
+                      ),
+                      Text(
+                        'RMS: ${leftRmsDb.toStringAsFixed(1)} / ${rightRmsDb.toStringAsFixed(1)} dB',
+                        key: const Key('master_vu_rms_db'),
+                        style: TextStyle(
+                          color: tokens.textMuted,
+                          fontSize: 8,
+                          fontFamily: 'monospace',
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ],
           ),

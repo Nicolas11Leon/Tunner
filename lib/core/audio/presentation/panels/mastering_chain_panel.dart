@@ -4,6 +4,7 @@ import '../../../design_system/domain/studio_icon_catalog.dart';
 import '../../../design_system/studio_design_tokens.dart';
 import '../../domain/audio_device_matrix_entity.dart';
 import '../../domain/i_studio_audio_device_matrix_service.dart';
+import '../../domain/studio_master_audio_mixer.dart';
 
 /// Panel de cadena DSP de masterizacion: ecualizador parametrico de 3 bandas y compresor dinamico.
 class MasteringChainPanel extends StatelessWidget {
@@ -20,8 +21,6 @@ class MasteringChainPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final meter = matrixService.masterMeterData;
-
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -227,52 +226,62 @@ class MasteringChainPanel extends StatelessWidget {
                         unit: ':1',
                       ),
                       const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          Text(
-                            'REDUCCIÓN (GR): ',
-                            style: TextStyle(
-                              color: tokens.textSecondary,
-                              fontSize: 9.0,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          Text(
-                            '${meter.gainReductionDb.toStringAsFixed(1)} dB',
-                            style: TextStyle(
-                              color: meter.gainReductionDb < -0.1
-                                  ? tokens.accentWarning
-                                  : tokens.textMuted,
-                              fontSize: 9.0,
-                              fontFamily: 'monospace',
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Container(
-                              height: 6,
-                              decoration: BoxDecoration(
-                                color: tokens.panelBackground,
-                                borderRadius: BorderRadius.circular(2),
+                      StreamBuilder<StudioStereoLevelMeterData>(
+                        stream: matrixService.masterMeterStream,
+                        initialData: matrixService.masterMeterData,
+                        builder: (context, snapshot) {
+                          final meter =
+                              snapshot.data ?? StudioStereoLevelMeterData.zero;
+                          final grDb = meter.gainReductionDb;
+                          return Row(
+                            children: [
+                              Text(
+                                'REDUCCIÓN (GR): ',
+                                style: TextStyle(
+                                  color: tokens.textSecondary,
+                                  fontSize: 9.0,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
-                              alignment: Alignment.centerLeft,
-                              child: FractionallySizedBox(
-                                widthFactor:
-                                    (meter.gainReductionDb.abs() / 15.0).clamp(
+                              Text(
+                                '${grDb.toStringAsFixed(1)} dB',
+                                key: const Key('master_comp_gr_db'),
+                                style: TextStyle(
+                                  color: grDb < -0.1
+                                      ? tokens.accentWarning
+                                      : tokens.textMuted,
+                                  fontSize: 9.0,
+                                  fontFamily: 'monospace',
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Container(
+                                  height: 6,
+                                  decoration: BoxDecoration(
+                                    color: tokens.panelBackground,
+                                    borderRadius: BorderRadius.circular(2),
+                                  ),
+                                  alignment: Alignment.centerLeft,
+                                  child: FractionallySizedBox(
+                                    key: const Key('master_comp_gr_bar'),
+                                    widthFactor: (grDb.abs() / 15.0).clamp(
                                       0.0,
                                       1.0,
                                     ),
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    color: tokens.accentWarning,
-                                    borderRadius: BorderRadius.circular(2),
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: tokens.accentWarning,
+                                        borderRadius: BorderRadius.circular(2),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ),
-                        ],
+                            ],
+                          );
+                        },
                       ),
                     ],
                   ),
