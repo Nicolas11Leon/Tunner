@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import '../../../core/design_system/studio_design_system.dart';
 import '../../../core/file_system/domain/i_platform_file_gateway.dart';
 import '../domain/sf2/i_soundfont_synthesizer_service.dart';
+import '../domain/sf2/sf2_models.dart';
+import 'soundfont_preview_strip.dart';
+import 'soundfont_reset_confirm_dialog.dart';
 
 /// Modal bottom sheet para explorar y seleccionar timbres acústicos SoundFont SF2
 /// y probar su afinación con retorno auditivo inmediato.
@@ -54,11 +57,77 @@ class _InstrumentSoundFontSelectorModalState
   int _previewMidiPitch = 60; // C4
   bool _isSynthesizing = false;
   bool _isLoadingSoundFont = false;
+  String? _loadedSoundFontFileName;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
 
   @override
   void initState() {
     super.initState();
     _selectedPatch = widget.synthService.activePatch;
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  String get _activeBankLabel {
+    final loaded = _loadedSoundFontFileName?.trim();
+    if (loaded != null && loaded.isNotEmpty) {
+      return loaded;
+    }
+    final soundFontName = widget.synthService.activeSoundFont.soundFontName
+        .trim();
+    if (soundFontName.isEmpty ||
+        soundFontName == 'Tunner Procedural Essentials' ||
+        soundFontName == 'SoundFont Memory Bank') {
+      return 'Banco Integrado';
+    }
+    return soundFontName;
+  }
+
+  bool get _isBuiltInBank => _activeBankLabel == 'Banco Integrado';
+
+  List<Sf2Preset> _filterPresets(List<Sf2Preset> presets) {
+    final query = _searchQuery.trim().toLowerCase();
+    if (query.isEmpty) return presets;
+    return presets
+        .where((preset) {
+          final nameMatch = preset.name.toLowerCase().contains(query);
+          final patchStr = '${preset.patch}';
+          final patchHashStr = '#$patchStr';
+          final bankPatchStr = '${preset.bank}:$patchStr';
+          return nameMatch ||
+              patchStr.contains(query) ||
+              patchHashStr.contains(query) ||
+              bankPatchStr.contains(query);
+        })
+        .toList(growable: false);
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() => _searchQuery = '');
+  }
+
+  void _showFeedbackSnackBar(String message, {required Color accentColor}) {
+    final tokens = StudioThemeScope.tokensOf(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: tokens.elevatedSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(color: accentColor),
+        ),
+        behavior: SnackBarBehavior.floating,
+        content: Text(
+          message,
+          style: TextStyle(color: tokens.textPrimary, fontSize: 13),
+        ),
+      ),
+    );
   }
 
   StudioIconId _iconForPatch(int patch) {
@@ -109,10 +178,10 @@ class _InstrumentSoundFontSelectorModalState
     final gateway = widget.fileGateway;
     if (gateway == null) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Gateway de archivos no inyectado para cargar .sf2.'),
-          ),
+        final tokens = StudioThemeScope.tokensOf(context);
+        _showFeedbackSnackBar(
+          'Gateway de archivos no inyectado para cargar .sf2.',
+          accentColor: tokens.accentWarning,
         );
       }
       return;
@@ -132,11 +201,10 @@ class _InstrumentSoundFontSelectorModalState
         }
         if (bytes == null || bytes.isEmpty) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('No se pudieron leer los bytes del SoundFont.'),
-                backgroundColor: Colors.redAccent,
-              ),
+            final tokens = StudioThemeScope.tokensOf(context);
+            _showFeedbackSnackBar(
+              'No se pudieron leer los bytes del SoundFont.',
+              accentColor: tokens.accentDanger,
             );
           }
           return;
@@ -146,26 +214,23 @@ class _InstrumentSoundFontSelectorModalState
         // indicador de progreso durante la carga de bancos grandes.
         await widget.synthService.loadSoundFontFromBytesAsync(bytes);
         if (mounted) {
+          final tokens = StudioThemeScope.tokensOf(context);
           setState(() {
+            _loadedSoundFontFileName = picked.name;
             _selectedPatch = widget.synthService.activePatch;
           });
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'SoundFont cargado: ${picked.name} (${widget.synthService.availablePresets.length} presets)',
-              ),
-              backgroundColor: Colors.green,
-            ),
+          _showFeedbackSnackBar(
+            'SoundFont cargado (${widget.synthService.availablePresets.length} presets)',
+            accentColor: tokens.accentSuccess,
           );
         }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error al cargar SoundFont: $e'),
-            backgroundColor: Colors.redAccent,
-          ),
+        final tokens = StudioThemeScope.tokensOf(context);
+        _showFeedbackSnackBar(
+          'Error al cargar SoundFont: $e',
+          accentColor: tokens.accentDanger,
         );
       }
     } finally {
@@ -175,270 +240,371 @@ class _InstrumentSoundFontSelectorModalState
     }
   }
 
+  Future<void> _confirmAndResetBank() async {
+    if (_isLoadingSoundFont) return;
+    final confirmed = await showSoundFontResetConfirmDialog(context);
+    if (confirmed && mounted) {
+      widget.synthService.resetToEssentialsBank();
+      setState(() {
+        _loadedSoundFontFileName = null;
+        _selectedPatch = widget.synthService.activePatch;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final presets = widget.synthService.availablePresets;
+    final tokens = StudioThemeScope.tokensOf(context);
+    final allPresets = widget.synthService.availablePresets;
+    final filteredPresets = _filterPresets(allPresets);
+    final mediaQuery = MediaQuery.of(context);
+    final bottomInset = mediaQuery.viewInsets.bottom;
+    final availableHeight = (mediaQuery.size.height - bottomInset).clamp(
+      220.0,
+      mediaQuery.size.height,
+    );
+    final maxModalHeight = availableHeight * 0.85;
 
     return Padding(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 20,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxModalHeight),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildHeader(tokens),
+              const SizedBox(height: 12),
+              _buildActiveBankPill(tokens, allPresets.length),
+              const SizedBox(height: 10),
+              _buildActionsRow(tokens),
+              if (_isLoadingSoundFont) ..._buildLoadingIndicator(tokens),
+              const SizedBox(height: 10),
+              _buildSearchField(tokens),
+              const SizedBox(height: 10),
+              _buildPresetListArea(tokens, allPresets, filteredPresets),
+              const SizedBox(height: 14),
+              SoundFontPreviewStrip(
+                selectedPatch: _selectedPatch,
+                activeMidiPitch: _previewMidiPitch,
+                isSynthesizing: _isSynthesizing,
+                onPreviewPitch: _previewNote,
+              ),
+            ],
+          ),
+        ),
       ),
-      child: Column(
+    );
+  }
+
+  Widget _buildHeader(StudioDesignTokens tokens) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Expanded(
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: tokens.accentPrimary.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: StudioIcon(
+                  StudioIconId.modulePianoRoll,
+                  color: tokens.accentPrimary,
+                  size: 24,
+                  tintCustomAsset: true,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Timbres Acústicos SoundFont',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: tokens.textPrimary,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      'Motor SF2 Wavetable en Pure Dart',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: tokens.textMuted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          icon: StudioIcon(
+            StudioIconId.uiCloseConfirm,
+            color: tokens.textMuted,
+            tintCustomAsset: true,
+          ),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildActiveBankPill(StudioDesignTokens tokens, int presetCount) {
+    final isBuiltIn = _isBuiltInBank;
+    final pillAccent = isBuiltIn ? tokens.textSecondary : tokens.accentPrimary;
+
+    return Container(
+      key: const Key('sf2_active_bank_pill'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: tokens.elevatedSurface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isBuiltIn
+              ? tokens.borderHairline
+              : tokens.accentPrimary.withValues(alpha: 0.6),
+        ),
+      ),
+      child: Row(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.amberAccent.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const StudioIcon(
-                      StudioIconId.modulePianoRoll,
-                      color: Colors.amberAccent,
-                      size: 24,
-                      tintCustomAsset: true,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Timbres Acústicos SoundFont',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Text(
-                        'Motor SF2 Wavetable en Pure Dart',
-                        style: TextStyle(color: Colors.white54, fontSize: 12),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              IconButton(
-                icon: const StudioIcon(
-                  StudioIconId.uiCloseConfirm,
-                  color: Colors.white54,
-                  tintCustomAsset: true,
-                ),
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-            ],
+          StudioIcon(
+            StudioIconId.filePreset,
+            size: 14,
+            color: pillAccent,
+            tintCustomAsset: true,
           ),
-          const SizedBox(height: 20),
-
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Instrumentos Disponibles:',
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              Row(
-                children: [
-                  TextButton.icon(
-                    key: const Key('load_external_sf2_btn'),
-                    onPressed: _isLoadingSoundFont
-                        ? null
-                        : _pickAndLoadSoundFont,
-                    icon: const StudioIcon(
-                      StudioIconId.fileOpen,
-                      size: 16,
-                      color: Colors.amberAccent,
-                      tintCustomAsset: true,
-                    ),
-                    label: const Text(
-                      'Cargar .SF2',
-                      style: TextStyle(color: Colors.amberAccent, fontSize: 12),
-                    ),
-                  ),
-                  IconButton(
-                    key: const Key('reset_sf2_essentials_btn'),
-                    tooltip: 'Restaurar banco base',
-                    icon: const StudioIcon(
-                      StudioIconId.uiPower,
-                      size: 16,
-                      color: Colors.white54,
-                      tintCustomAsset: true,
-                    ),
-                    onPressed: _isLoadingSoundFont
-                        ? null
-                        : () {
-                            widget.synthService.resetToEssentialsBank();
-                            setState(() {
-                              _selectedPatch = widget.synthService.activePatch;
-                            });
-                          },
-                  ),
-                ],
-              ),
-            ],
+          const SizedBox(width: 6),
+          Text(
+            'Banco:',
+            style: TextStyle(color: tokens.textMuted, fontSize: 12),
           ),
-          if (_isLoadingSoundFont) ...[
-            const LinearProgressIndicator(
-              key: Key('sf2_loading_progress'),
-              color: Colors.amberAccent,
-              minHeight: 3,
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Procesando SoundFont en segundo plano...',
-              key: Key('sf2_loading_label'),
-              style: TextStyle(color: Colors.white54, fontSize: 11),
-            ),
-          ],
-          const SizedBox(height: 12),
-
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: presets.length,
-            separatorBuilder: (context, index) => const SizedBox(height: 8),
-            itemBuilder: (context, index) {
-              final preset = presets[index];
-              final isSelected = preset.patch == _selectedPatch;
-
-              return ListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(
-                    color: isSelected ? Colors.amberAccent : Colors.white10,
-                    width: isSelected ? 1.5 : 1.0,
-                  ),
-                ),
-                tileColor: isSelected
-                    ? Colors.amberAccent.withValues(alpha: 0.08)
-                    : StudioThemeScope.tokensOf(context).elevatedSurface,
-                leading: StudioIcon(
-                  _iconForPatch(preset.patch),
-                  color: isSelected ? Colors.amberAccent : Colors.white60,
-                  tintCustomAsset: true,
-                ),
-                title: Text(
-                  preset.name,
-                  style: TextStyle(
-                    color: isSelected ? Colors.amberAccent : Colors.white,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                  ),
-                ),
-                subtitle: Text(
-                  'General MIDI Patch #${preset.patch}',
-                  style: const TextStyle(color: Colors.white38, fontSize: 11),
-                ),
-                trailing: isSelected
-                    ? const StudioIcon(
-                        StudioIconId.uiLock,
-                        color: Colors.amberAccent,
-                        tintCustomAsset: true,
-                      )
-                    : null,
-                onTap: () {
-                  setState(() => _selectedPatch = preset.patch);
-                  widget.synthService.selectPatch(preset.patch);
-                  widget.onInstrumentSelected?.call(preset.patch, preset.name);
-                  _previewNote(_previewMidiPitch);
-                },
-              );
-            },
-          ),
-
-          const SizedBox(height: 20),
-          const Text(
-            'Probar Tono con el Instrumento Activo:',
-            style: TextStyle(
-              color: Colors.white70,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              _activeBankLabel,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: isBuiltIn ? tokens.textPrimary : tokens.accentPrimary,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
-          const SizedBox(height: 10),
-
-          // Mini teclado contextual de prueba
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: _selectedPatch == 33
-                  ? [
-                      _buildPitchButton(name: 'Mi2 (4ª Cuerda)', midi: 40),
-                      const SizedBox(width: 8),
-                      _buildPitchButton(name: 'La2 (3ª Cuerda)', midi: 45),
-                      const SizedBox(width: 8),
-                      _buildPitchButton(name: 'Re3 (2ª Cuerda)', midi: 50),
-                      const SizedBox(width: 8),
-                      _buildPitchButton(name: 'Sol3 (1ª Cuerda)', midi: 55),
-                      const SizedBox(width: 8),
-                      _buildPitchButton(name: 'Do4', midi: 60),
-                    ]
-                  : (_selectedPatch == 24 ||
-                        _selectedPatch == 25 ||
-                        _selectedPatch == 27)
-                  ? [
-                      _buildPitchButton(name: 'Mi2 (6ª)', midi: 40),
-                      const SizedBox(width: 6),
-                      _buildPitchButton(name: 'La2 (5ª)', midi: 45),
-                      const SizedBox(width: 6),
-                      _buildPitchButton(name: 'Re3 (4ª)', midi: 50),
-                      const SizedBox(width: 6),
-                      _buildPitchButton(name: 'Sol3 (3ª)', midi: 55),
-                      const SizedBox(width: 6),
-                      _buildPitchButton(name: 'Si3 (2ª)', midi: 59),
-                      const SizedBox(width: 6),
-                      _buildPitchButton(name: 'Mi4 (1ª)', midi: 64),
-                    ]
-                  : [
-                      _buildPitchButton(name: 'Do4', midi: 60),
-                      const SizedBox(width: 8),
-                      _buildPitchButton(name: 'Mi4', midi: 64),
-                      const SizedBox(width: 8),
-                      _buildPitchButton(name: 'Sol4', midi: 67),
-                      const SizedBox(width: 8),
-                      _buildPitchButton(name: 'La4', midi: 69),
-                      const SizedBox(width: 8),
-                      _buildPitchButton(name: 'Do5', midi: 72),
-                    ],
-            ),
+          const SizedBox(width: 8),
+          Text(
+            '($presetCount)',
+            style: TextStyle(color: tokens.textMuted, fontSize: 11),
           ),
-
-          const SizedBox(height: 16),
         ],
       ),
     );
   }
 
-  Widget _buildPitchButton({required String name, required int midi}) {
-    final isPlaying = _isSynthesizing && _previewMidiPitch == midi;
+  Widget _buildActionsRow(StudioDesignTokens tokens) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Expanded(
+          child: Text(
+            'Instrumentos Disponibles:',
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: tokens.textSecondary,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextButton.icon(
+              key: const Key('load_external_sf2_btn'),
+              onPressed: _isLoadingSoundFont ? null : _pickAndLoadSoundFont,
+              icon: StudioIcon(
+                StudioIconId.fileOpen,
+                size: 16,
+                color: tokens.accentPrimary,
+                tintCustomAsset: true,
+              ),
+              label: Text(
+                'Cargar .SF2',
+                style: TextStyle(color: tokens.accentPrimary, fontSize: 12),
+              ),
+            ),
+            IconButton(
+              key: const Key('reset_sf2_essentials_btn'),
+              tooltip: 'Restablecer banco por defecto',
+              icon: StudioIcon(
+                StudioIconId.uiPower,
+                size: 16,
+                color: tokens.textMuted,
+                tintCustomAsset: true,
+              ),
+              onPressed: _isLoadingSoundFont ? null : _confirmAndResetBank,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 
-    return ElevatedButton(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: isPlaying
-            ? Colors.amberAccent
-            : StudioThemeScope.tokensOf(context).borderHairline,
-        foregroundColor: isPlaying ? Colors.black : Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+  List<Widget> _buildLoadingIndicator(StudioDesignTokens tokens) {
+    return [
+      LinearProgressIndicator(
+        key: const Key('sf2_loading_progress'),
+        color: tokens.accentPrimary,
+        backgroundColor: tokens.borderSubtle,
+        minHeight: 3,
       ),
-      onPressed: () => _previewNote(midi),
-      child: Text(
-        name,
-        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+      const SizedBox(height: 4),
+      Text(
+        'Procesando SoundFont en segundo plano...',
+        key: const Key('sf2_loading_label'),
+        style: TextStyle(color: tokens.textMuted, fontSize: 11),
+      ),
+    ];
+  }
+
+  Widget _buildSearchField(StudioDesignTokens tokens) {
+    return TextField(
+      key: const Key('sf2_preset_search_field'),
+      controller: _searchController,
+      onChanged: (value) => setState(() => _searchQuery = value),
+      style: TextStyle(color: tokens.textPrimary, fontSize: 13),
+      decoration: InputDecoration(
+        isDense: true,
+        hintText: 'Buscar preset por nombre o número (#)...',
+        hintStyle: TextStyle(color: tokens.textMuted, fontSize: 13),
+        prefixIcon: Icon(Icons.search, size: 18, color: tokens.textMuted),
+        suffixIcon: _searchQuery.isNotEmpty
+            ? IconButton(
+                key: const Key('sf2_preset_search_clear_btn'),
+                tooltip: 'Limpiar búsqueda',
+                icon: Icon(Icons.close, size: 18, color: tokens.textMuted),
+                onPressed: _clearSearch,
+              )
+            : null,
+        filled: true,
+        fillColor: tokens.inputSurface,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 10,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: tokens.borderHairline),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: tokens.borderFocus, width: 1.5),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPresetListArea(
+    StudioDesignTokens tokens,
+    List<Sf2Preset> allPresets,
+    List<Sf2Preset> filteredPresets,
+  ) {
+    if (filteredPresets.isEmpty) {
+      final message = allPresets.isEmpty
+          ? 'No hay instrumentos disponibles en este banco.'
+          : 'Sin resultados para "$_searchQuery".';
+      return Container(
+        key: const Key('sf2_empty_presets_state'),
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+        decoration: BoxDecoration(
+          color: tokens.elevatedSurface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: tokens.borderHairline),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: tokens.textSecondary, fontSize: 13),
+            ),
+            if (_searchQuery.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              TextButton(
+                onPressed: _clearSearch,
+                child: Text(
+                  'Limpiar búsqueda',
+                  style: TextStyle(color: tokens.accentPrimary),
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    return Flexible(
+      child: ListView.separated(
+        key: const Key('sf2_presets_list'),
+        itemCount: filteredPresets.length,
+        separatorBuilder: (context, index) => const SizedBox(height: 8),
+        itemBuilder: (context, index) {
+          final preset = filteredPresets[index];
+          final isSelected = preset.patch == _selectedPatch;
+
+          return ListTile(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(
+                color: isSelected
+                    ? tokens.accentPrimary
+                    : tokens.borderHairline,
+                width: isSelected ? 1.5 : 1.0,
+              ),
+            ),
+            tileColor: isSelected
+                ? tokens.accentPrimary.withValues(alpha: 0.12)
+                : tokens.elevatedSurface,
+            leading: StudioIcon(
+              _iconForPatch(preset.patch),
+              color: isSelected ? tokens.accentPrimary : tokens.textSecondary,
+              tintCustomAsset: true,
+            ),
+            title: Text(
+              preset.name,
+              style: TextStyle(
+                color: isSelected ? tokens.accentPrimary : tokens.textPrimary,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+              ),
+            ),
+            subtitle: Text(
+              'General MIDI Patch #${preset.patch}',
+              style: TextStyle(color: tokens.textMuted, fontSize: 11),
+            ),
+            trailing: isSelected
+                ? StudioIcon(
+                    StudioIconId.uiLock,
+                    color: tokens.accentPrimary,
+                    tintCustomAsset: true,
+                  )
+                : null,
+            onTap: () {
+              setState(() => _selectedPatch = preset.patch);
+              widget.synthService.selectPatch(preset.patch);
+              widget.onInstrumentSelected?.call(preset.patch, preset.name);
+              _previewNote(_previewMidiPitch);
+            },
+          );
+        },
       ),
     );
   }
