@@ -223,7 +223,8 @@ class VocalPedagogyController {
     if (takeIndex == -1) return null;
 
     final originalTake = session.takes[takeIndex];
-    final effectiveConfig = _autoTuneProcessor.config;
+    // El post-procesamiento offline debe ejecutarse aunque el monitor en vivo este apagado.
+    final effectiveConfig = _autoTuneProcessor.config.copyWith(isEnabled: true);
     var tunedTake = await _heavyComputeRunner.run(() {
       final worker = VocalAutoTuneProcessor(config: effectiveConfig);
       return worker.processPracticeTake(
@@ -232,30 +233,42 @@ class VocalPedagogyController {
       );
     });
 
-    if (originalTake.filePath.isNotEmpty) {
+    final hasSourceWavPath = originalTake.filePath.trim().isNotEmpty;
+    if (hasSourceWavPath &&
+        _vocalTakeFileGateway is! NoOpVocalTakeFileGateway) {
       try {
         final rawBytes = await _vocalTakeFileGateway.readTakeBytes(
           originalTake.filePath,
         );
-        if (rawBytes != null && rawBytes.isNotEmpty) {
-          final pitchTrack = originalTake.pitchTrack;
-          final processedWavBytes = await _heavyComputeRunner.run(() {
-            final worker = VocalAutoTuneProcessor(config: effectiveConfig);
-            return worker.processWavBytes(
-              wavBytes: rawBytes,
-              pitchTrack: pitchTrack,
-              customConfig: effectiveConfig,
-            );
-          });
-          final savedPath = await _vocalTakeFileGateway.saveAutoTunedWavBytes(
-            originalFilePath: originalTake.filePath,
-            takeId: originalTake.id,
-            bytes: processedWavBytes,
+        if (rawBytes == null || rawBytes.isEmpty) {
+          throw StateError(
+            'No se pudo leer el archivo WAV original de "${originalTake.name}".',
           );
-          if (savedPath != null && savedPath.isNotEmpty) {
-            tunedTake = tunedTake.copyWith(filePath: savedPath);
-          }
         }
+
+        final pitchTrack = originalTake.pitchTrack.isEmpty
+            ? null
+            : originalTake.pitchTrack;
+        final processedWavBytes = await _heavyComputeRunner.run(() {
+          final worker = VocalAutoTuneProcessor(config: effectiveConfig);
+          return worker.processWavBytes(
+            wavBytes: rawBytes,
+            pitchTrack: pitchTrack,
+            customConfig: effectiveConfig,
+          );
+        });
+
+        final savedPath = await _vocalTakeFileGateway.saveAutoTunedWavBytes(
+          originalFilePath: originalTake.filePath,
+          takeId: originalTake.id,
+          bytes: processedWavBytes,
+        );
+        if (savedPath == null || savedPath.trim().isEmpty) {
+          throw StateError(
+            'No se pudo guardar el archivo WAV afinado para "${originalTake.name}".',
+          );
+        }
+        tunedTake = tunedTake.copyWith(filePath: savedPath);
       } catch (e, st) {
         _logger.warning(
           'VocalPedagogyController',
@@ -263,6 +276,7 @@ class VocalPedagogyController {
           error: e,
           stackTrace: st,
         );
+        rethrow;
       }
     }
 
