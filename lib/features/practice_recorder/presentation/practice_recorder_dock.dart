@@ -78,25 +78,119 @@ class _PracticeRecorderDockState extends State<PracticeRecorderDock>
     return "$m:$s";
   }
 
+  Widget _buildRecordingErrorBanner({
+    required StudioDesignTokens tokens,
+    required String errorMessage,
+    required VoidCallback onRetry,
+    required VoidCallback onDismiss,
+  }) {
+    final bannerFill = Color.alphaBlend(
+      tokens.accentDanger.withValues(alpha: 0.12),
+      tokens.panelBackground,
+    );
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 560),
+      child: Container(
+        key: const Key('practice_recorder_error_banner'),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: bannerFill,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: tokens.accentDanger.withValues(alpha: 0.65),
+            width: tokens.borderWidth,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.error_outline_rounded,
+              size: 16,
+              color: tokens.accentDanger,
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                errorMessage,
+                key: const Key('practice_recorder_error_text'),
+                style: TextStyle(
+                  color: tokens.textPrimary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            OutlinedButton.icon(
+              key: const Key('practice_recorder_error_retry_btn'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: tokens.accentDanger,
+                backgroundColor: tokens.elevatedSurface,
+                side: BorderSide(
+                  color: tokens.accentDanger.withValues(alpha: 0.55),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded, size: 14),
+              label: const Text(
+                'Reintentar',
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+              ),
+            ),
+            const SizedBox(width: 4),
+            IconButton(
+              key: const Key('practice_recorder_error_dismiss_btn'),
+              tooltip: 'Cerrar aviso',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+              icon: StudioIcon(
+                StudioIconId.uiCloseConfirm,
+                size: 16,
+                color: tokens.textMuted,
+                tintCustomAsset: true,
+              ),
+              onPressed: onDismiss,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final vm = context.read<TunerViewModel>();
     final tokens = StudioThemeScope.of(context);
     final data = context
-        .select<TunerViewModel, (bool, dynamic, List<dynamic>, List<dynamic>)>(
+        .select<
+          TunerViewModel,
+          (bool, dynamic, List<dynamic>, List<dynamic>, String?)
+        >(
           (v) => (
             v.isAudioRecording,
             v.activeRecording,
             v.recordingHistory,
             v.multiTrackSession.takes,
+            v.lastRecordingError,
           ),
         );
     final isRecording = data.$1;
     final hasActiveRecording = data.$2 != null;
     final hasSavedTake =
         hasActiveRecording || data.$3.isNotEmpty || data.$4.isNotEmpty;
+    final recordingError = data.$5;
 
-    return Container(
+    final dockBar = Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
       decoration: BoxDecoration(
         color: tokens.panelBackground.withValues(alpha: 0.96),
@@ -383,6 +477,24 @@ class _PracticeRecorderDockState extends State<PracticeRecorderDock>
           ],
         ),
       ),
+    );
+
+    if (recordingError == null) {
+      return dockBar;
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        dockBar,
+        const SizedBox(height: 8),
+        _buildRecordingErrorBanner(
+          tokens: tokens,
+          errorMessage: recordingError,
+          onRetry: () => unawaited(vm.startPracticeRecording()),
+          onDismiss: vm.clearRecordingError,
+        ),
+      ],
     );
   }
 }

@@ -164,6 +164,7 @@ mixin TunerVmGettersMixin on TunerVmBase {
   List<HardwareAudioEndpoint> get hardwareAudioEndpoints =>
       vmCtx.vocalPedagogyController.hardwareAudioEndpoints;
   bool get isAudioRecording => vmCtx.recorderController.isAudioRecording;
+  String? get lastRecordingError => vmCtx.recorderController.lastRecordingError;
   Duration get recordingDuration => vmCtx.recorderController.recordingDuration;
   List<double> get currentWaveformPeaks =>
       vmCtx.recorderController.currentWaveformPeaks;

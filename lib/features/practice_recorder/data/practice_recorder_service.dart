@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:record/record.dart';
+import '../../../core/audio/domain/i_studio_audio_input_engine.dart';
 import '../../../core/logging/infrastructure/studio_debug_logger.dart';
 import '../domain/i_practice_recorder_service.dart';
 
@@ -15,12 +16,17 @@ class PracticeRecorderService
   final bool _disablePlatformPlugin;
   final bool _isUsingNativeEngine;
 
+  /// Indica si el motor nativo de reproducción está activo en el grafo del estudio.
+  /// El motor nativo opera en modo solo-reproducción (`startPlayback()`), dejando
+  /// el micrófono libre para captura WAV mediante [AudioRecorder].
+  bool get isUsingNativeEngine => _isUsingNativeEngine;
+
   AudioRecorder get _recorder {
     final injected = _injectedRecorder;
     if (injected != null) return injected;
-    if (_disablePlatformPlugin || _isUsingNativeEngine) {
+    if (_disablePlatformPlugin) {
       throw StateError(
-        'PracticeRecorderService: AudioRecorder (plugin record) cannot be instantiated or bound while isUsingNativeEngine == true or disablePlatformPlugin == true.',
+        'PracticeRecorderService: AudioRecorder (plugin record) cannot be instantiated or bound while disablePlatformPlugin == true.',
       );
     }
     final existing = _recorderInstance;
@@ -67,7 +73,9 @@ class PracticeRecorderService
   Future<void> startRecording({required String destinationPath}) async {
     final hasPermission = await _recorder.hasPermission();
     if (!hasPermission) {
-      throw Exception("Permiso de micrófono no concedido por el sistema.");
+      throw const MicrophonePermissionDeniedException(
+        'Permiso de micrófono no concedido por el sistema.',
+      );
     }
 
     final isWav = destinationPath.toLowerCase().endsWith('.wav');

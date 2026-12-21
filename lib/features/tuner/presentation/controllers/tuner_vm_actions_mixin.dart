@@ -486,6 +486,7 @@ mixin TunerVmActionsMixin on TunerVmBase {
       preferencesPersistenceCtrl.savePersistedState();
 
   // --- Grabadora ---
+  void clearRecordingError() => vmCtx.recorderController.clearRecordingError();
   Future<void> startPracticeRecording() =>
       vmCtx.recorderController.startPracticeRecording();
   Future<void> stopPracticeRecording() =>
