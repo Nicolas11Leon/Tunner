@@ -204,13 +204,14 @@ class StudioCompositionRoot {
                       sequencer: nativeSeq,
                       autoStartDuplex: autoStartNativeDuplex,
                       audioTranscoder: const FfmpegAudioTranscoderService(),
+                      logger: StudioDebugLogger.instance,
                     )
                   : StudioAudioEngine()));
     final IStudioAudioInputEngine inEngine =
         audioInputEngine ??
         (disablePlatformPlugins
             ? MemoryStudioAudioInputEngine()
-            : StudioAudioInputEngine());
+            : StudioAudioInputEngine(logger: StudioDebugLogger.instance));
     final matrixService = StudioAudioDeviceMatrixService(
       outputEngine: outEngine,
       inputEngine: inEngine,
