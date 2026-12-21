@@ -260,15 +260,11 @@ class _HarmonicTutorModalState extends State<HarmonicTutorModal> {
         ]),
         builder: (context, _) {
           final session = widget.viewModel.session;
-          final analysis =
-              session.activeAnalysis ??
-              JustIntonationCalculator.analyze(
-                userFrequency: session.rootFrequency,
-                rootFrequency: session.rootFrequency,
-              );
+          final analysis = session.activeAnalysis;
 
-          final statusColor =
-              analysis.status == HarmonicLockStatus.pureConsonance
+          final statusColor = analysis == null
+              ? tokens.textMuted
+              : analysis.status == HarmonicLockStatus.pureConsonance
               ? tokens.accentSuccess
               : analysis.status == HarmonicLockStatus.adjusting
               ? tokens.accentWarning
@@ -623,7 +619,7 @@ class _HarmonicTutorModalState extends State<HarmonicTutorModal> {
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                             side: BorderSide(
-                              color: analysis.isLocked
+                              color: (analysis?.isLocked ?? false)
                                   ? tokens.accentSuccess.withValues(alpha: 0.5)
                                   : tokens.borderHairline,
                             ),
@@ -647,9 +643,11 @@ class _HarmonicTutorModalState extends State<HarmonicTutorModal> {
                                 const SizedBox(height: 8),
 
                                 HarmonicBeatGauge(
-                                  centsOffset: analysis.centsOffsetFromJi,
-                                  beatFrequencyHz: analysis.beatFrequencyHz,
-                                  status: analysis.status,
+                                  centsOffset:
+                                      analysis?.centsOffsetFromJi ?? 0.0,
+                                  beatFrequencyHz:
+                                      analysis?.beatFrequencyHz ?? 0.0,
+                                  status: analysis?.status,
                                   accentColor: tokens.accentPrimary,
                                 ),
                                 const SizedBox(height: 8),
@@ -666,7 +664,8 @@ class _HarmonicTutorModalState extends State<HarmonicTutorModal> {
                                     border: Border.all(color: statusColor),
                                   ),
                                   child: Text(
-                                    analysis.status.label,
+                                    analysis?.status.label ??
+                                        'Esperando tu nota...',
                                     style: TextStyle(
                                       color: statusColor,
                                       fontSize: 12,
@@ -703,13 +702,17 @@ class _HarmonicTutorModalState extends State<HarmonicTutorModal> {
                                         color: tokens.elevatedSurface,
                                         borderRadius: BorderRadius.circular(8),
                                         border: Border.all(
-                                          color: tokens.accentPrimary,
+                                          color: analysis != null
+                                              ? tokens.accentPrimary
+                                              : tokens.borderHairline,
                                         ),
                                       ),
                                       child: Text(
-                                        analysis.role.symbol,
+                                        analysis?.role.symbol ?? '--',
                                         style: TextStyle(
-                                          color: tokens.accentPrimary,
+                                          color: analysis != null
+                                              ? tokens.accentPrimary
+                                              : tokens.textMuted,
                                           fontWeight: FontWeight.bold,
                                           fontSize: 14,
                                         ),
@@ -722,7 +725,9 @@ class _HarmonicTutorModalState extends State<HarmonicTutorModal> {
                                             CrossAxisAlignment.start,
                                         children: [
                                           Text(
-                                            'Rol: ${analysis.role.labelEs} (${analysis.role.numerator}/${analysis.role.denominator})',
+                                            analysis != null
+                                                ? 'Rol: ${analysis.role.labelEs} (${analysis.role.numerator}/${analysis.role.denominator})'
+                                                : 'Sin señal detectada',
                                             style: TextStyle(
                                               color: tokens.textPrimary,
                                               fontSize: 14,
@@ -730,7 +735,8 @@ class _HarmonicTutorModalState extends State<HarmonicTutorModal> {
                                             ),
                                           ),
                                           Text(
-                                            analysis.role.description,
+                                            analysis?.role.description ??
+                                                'Toca o canta una nota para analizar su rol armónico en Afinación Justa.',
                                             style: TextStyle(
                                               color: tokens.textMuted,
                                               fontSize: 11,
@@ -751,22 +757,30 @@ class _HarmonicTutorModalState extends State<HarmonicTutorModal> {
                                   children: [
                                     _buildStatColumn(
                                       'Frecuencia Usuario',
-                                      '${analysis.userFrequency.toStringAsFixed(2)} Hz',
+                                      analysis != null
+                                          ? '${analysis.userFrequency.toStringAsFixed(2)} Hz'
+                                          : '-- Hz',
                                       tokens,
                                     ),
                                     _buildStatColumn(
                                       'Diana Justa (JI)',
-                                      '${analysis.targetFrequencyJi.toStringAsFixed(2)} Hz',
+                                      analysis != null
+                                          ? '${analysis.targetFrequencyJi.toStringAsFixed(2)} Hz'
+                                          : '-- Hz',
                                       tokens,
                                     ),
                                     _buildStatColumn(
                                       'Desviación JI',
-                                      '${analysis.centsOffsetFromJi >= 0 ? "+" : ""}${analysis.centsOffsetFromJi.toStringAsFixed(1)} c',
+                                      analysis != null
+                                          ? '${analysis.centsOffsetFromJi >= 0 ? "+" : ""}${analysis.centsOffsetFromJi.toStringAsFixed(1)} c'
+                                          : '-- c',
                                       tokens,
                                     ),
                                     _buildStatColumn(
                                       'Offset 12-TET',
-                                      '${analysis.role.tetOffsetCents >= 0 ? "+" : ""}${analysis.role.tetOffsetCents.toStringAsFixed(1)} c',
+                                      analysis != null
+                                          ? '${analysis.role.tetOffsetCents >= 0 ? "+" : ""}${analysis.role.tetOffsetCents.toStringAsFixed(1)} c'
+                                          : '-- c',
                                       tokens,
                                     ),
                                   ],
@@ -785,7 +799,8 @@ class _HarmonicTutorModalState extends State<HarmonicTutorModal> {
                                     ),
                                   ),
                                   child: Text(
-                                    analysis.tuningAdvice,
+                                    analysis?.tuningAdvice ??
+                                        'Esperando señal acústica para medir consonancia y batimientos.',
                                     style: TextStyle(
                                       color: tokens.textPrimary,
                                       fontSize: 12,
@@ -828,7 +843,7 @@ class _HarmonicTutorModalState extends State<HarmonicTutorModal> {
                                       child: Text(
                                         (widget.isMicrophoneActive?.call() ??
                                                 false)
-                                            ? 'Microfono activo: ${analysis.userFrequency > 0 ? "${analysis.userFrequency.toStringAsFixed(2)} Hz" : "escuchando señal..."}'
+                                            ? 'Microfono activo: ${analysis != null && analysis.userFrequency > 0 ? "${analysis.userFrequency.toStringAsFixed(2)} Hz" : "escuchando señal..."}'
                                             : 'Activa el microfono para medir batimientos e intervalos reales.',
                                         style: TextStyle(
                                           color: tokens.textPrimary,

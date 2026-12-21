@@ -8,7 +8,7 @@ import '../domain/just_intonation_calculator.dart';
 class HarmonicBeatGauge extends StatefulWidget {
   final double centsOffset;
   final double beatFrequencyHz;
-  final HarmonicLockStatus status;
+  final HarmonicLockStatus? status;
   final Color accentColor;
 
   const HarmonicBeatGauge({
@@ -46,7 +46,8 @@ class _HarmonicBeatGaugeState extends State<HarmonicBeatGauge>
   }
 
   void _syncPulseAnimation() {
-    if (widget.status == HarmonicLockStatus.pureConsonance) {
+    if (widget.status == null ||
+        widget.status == HarmonicLockStatus.pureConsonance) {
       _pulseController.stop();
     } else if (!_pulseController.isAnimating) {
       unawaited(_pulseController.repeat());
@@ -84,7 +85,7 @@ class _HarmonicBeatPainter extends CustomPainter {
   final StudioDesignTokens tokens;
   final double centsOffset;
   final double beatHz;
-  final HarmonicLockStatus status;
+  final HarmonicLockStatus? status;
   final Color accentColor;
   final double animValue;
 
@@ -143,7 +144,7 @@ class _HarmonicBeatPainter extends CustomPainter {
     if (!baseAngle.isFinite) baseAngle = 1.5 * math.pi;
 
     // If beating is active and not locked, add wobble proportional to beatHz
-    if (status != HarmonicLockStatus.pureConsonance) {
+    if (status != null && status != HarmonicLockStatus.pureConsonance) {
       final wobbleSpeed = (safeBeatHz.clamp(0.5, 15.0));
       final wobbleAmount = (0.04 * (wobbleSpeed / 15.0)).clamp(0.005, 0.05);
       final wobbleOffset =
@@ -155,7 +156,9 @@ class _HarmonicBeatPainter extends CustomPainter {
     if (!baseAngle.isFinite) baseAngle = 1.5 * math.pi;
 
     // Determine status color
-    final needleColor = status == HarmonicLockStatus.pureConsonance
+    final needleColor = status == null
+        ? tokens.textMuted
+        : status == HarmonicLockStatus.pureConsonance
         ? tokens
               .accentSuccess // Pure green
         : status == HarmonicLockStatus.adjusting
@@ -184,7 +187,9 @@ class _HarmonicBeatPainter extends CustomPainter {
     // 5. Draw Digital Readings
     final tp = TextPainter(
       text: TextSpan(
-        text: status == HarmonicLockStatus.pureConsonance
+        text: status == null
+            ? 'Sin señal detectada'
+            : status == HarmonicLockStatus.pureConsonance
             ? '0.0 Hz  •  LOCK'
             : '${beatHz.toStringAsFixed(1)} Hz Batimiento',
         style: TextStyle(

@@ -154,5 +154,73 @@ void main() {
         expect(viewModel.session.rootFrequency, closeTo(293.66, 0.01));
       },
     );
+
+    testWidgets(
+      'UX-104: Idle/silence state shows neutral prompt instead of fake Consonancia Pura (Lock)',
+      (tester) async {
+        tester.view.physicalSize = const Size(1200, 1000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        var micActive = true;
+        final micNotifier = ValueNotifier<bool>(true);
+        addTearDown(micNotifier.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: HarmonicTutorModal(
+                viewModel: viewModel,
+                palette: TunnerThemePalette.obsidianStudio,
+                isMicrophoneActive: () => micActive,
+                microphoneListenable: micNotifier,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(viewModel.session.activeAnalysis, isNull);
+        expect(find.text('Consonancia Pura (Lock)'), findsNothing);
+        expect(find.textContaining('Consonancia Pura'), findsNothing);
+        expect(find.textContaining('261.63 Hz'), findsNothing);
+        expect(find.text('Esperando tu nota...'), findsOneWidget);
+        expect(find.text('Sin señal detectada'), findsOneWidget);
+        expect(
+          find.text('Microfono activo: escuchando señal...'),
+          findsOneWidget,
+        );
+        final idleGauge = tester.widget<HarmonicBeatGauge>(
+          find.byType(HarmonicBeatGauge),
+        );
+        expect(idleGauge.status, isNull);
+        expect(tester.hasRunningAnimations, isFalse);
+
+        // Real pitched audio arrives (pure Major Third over C4 = 327.0375 Hz)
+        viewModel.onPitchDetected(viewModel.session.rootFrequency * 1.25);
+        await tester.pump();
+
+        expect(find.text('Consonancia Pura (Lock)'), findsOneWidget);
+        expect(find.text('Esperando tu nota...'), findsNothing);
+        expect(find.text('Microfono activo: 327.04 Hz'), findsOneWidget);
+        final lockedGauge = tester.widget<HarmonicBeatGauge>(
+          find.byType(HarmonicBeatGauge),
+        );
+        expect(lockedGauge.status, HarmonicLockStatus.pureConsonance);
+
+        // Signal drops back to silence -> returns to neutral idle state
+        viewModel.onPitchDetected(0.0);
+        await tester.pump();
+
+        expect(viewModel.session.activeAnalysis, isNull);
+        expect(find.text('Consonancia Pura (Lock)'), findsNothing);
+        expect(find.text('Esperando tu nota...'), findsOneWidget);
+        expect(find.text('Sin señal detectada'), findsOneWidget);
+        expect(
+          find.text('Microfono activo: escuchando señal...'),
+          findsOneWidget,
+        );
+      },
+    );
   });
 }
