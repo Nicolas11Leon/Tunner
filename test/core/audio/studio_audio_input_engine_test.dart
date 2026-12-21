@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/core/audio/domain/audio_pcm_frame.dart';
 import 'package:tunner/core/audio/infrastructure/memory_studio_audio_input_engine.dart';
+import 'package:tunner/core/audio/infrastructure/studio_audio_input_engine.dart';
 import 'package:tunner/features/tuner/data/pitch_detector_service.dart';
 
 void main() {
@@ -126,5 +127,19 @@ void main() {
         );
       },
     );
+
+    test('StudioAudioInputEngine.normalizeDeviceId strips surrounding quotes', () {
+      expect(
+        StudioAudioInputEngine.normalizeDeviceId(
+          '"alsa_input.pci-0000_00_1f.3.analog-stereo"',
+        ),
+        'alsa_input.pci-0000_00_1f.3.analog-stereo',
+      );
+      expect(
+        StudioAudioInputEngine.normalizeDeviceId('  "mic_usb"  '),
+        'mic_usb',
+      );
+      expect(StudioAudioInputEngine.normalizeDeviceId('default'), 'default');
+    });
   });
 }

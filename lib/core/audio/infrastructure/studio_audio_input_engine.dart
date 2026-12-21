@@ -186,6 +186,18 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
   @override
   Stream<double> get peakDbStream => _peakDbController.stream;
 
+  /// Normaliza identificadores de dispositivo eliminando espacios y comillas
+  /// envolventes (ej. `"alsa_input..."` devuelto por `record_linux`/PipeWire).
+  static String normalizeDeviceId(String raw) {
+    var normalized = raw.trim();
+    if (normalized.length >= 2 &&
+        normalized.startsWith('"') &&
+        normalized.endsWith('"')) {
+      normalized = normalized.substring(1, normalized.length - 1).trim();
+    }
+    return normalized;
+  }
+
   @override
   Future<List<AudioDeviceEntity>> listInputDevices() async {
     final recorder = _recorder;
@@ -199,11 +211,13 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
         return [AudioDeviceEntity.systemDefault()];
       }
 
+      final normalizedSelected = normalizeDeviceId(_selectedDeviceId);
       return devices.map((d) {
+        final cleanId = normalizeDeviceId(d.id);
         return AudioDeviceEntity(
-          id: d.id,
-          label: d.label.isNotEmpty ? d.label : 'Dispositivo (${d.id})',
-          isDefault: d.id == _selectedDeviceId || _selectedDeviceId.isEmpty,
+          id: cleanId,
+          label: d.label.isNotEmpty ? d.label : 'Dispositivo ($cleanId)',
+          isDefault: cleanId == normalizedSelected || normalizedSelected.isEmpty,
           inputChannels: 1,
         );
       }).toList();
@@ -224,12 +238,14 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
 
   @override
   Future<void> setInputDevice(String deviceId) async {
-    _selectedDeviceId = deviceId;
+    _selectedDeviceId = normalizeDeviceId(deviceId);
     final devices = await listInputDevices();
     _currentDevice = devices.firstWhere(
-      (d) => d.id == deviceId,
-      orElse: () =>
-          AudioDeviceEntity(id: deviceId, label: 'Dispositivo $deviceId'),
+      (d) => normalizeDeviceId(d.id) == _selectedDeviceId,
+      orElse: () => AudioDeviceEntity(
+        id: _selectedDeviceId,
+        label: 'Dispositivo $_selectedDeviceId',
+      ),
     );
 
     // Si se encuentra capturando activamente, reinicia la captura en caliente
@@ -269,11 +285,12 @@ class StudioAudioInputEngine implements IStudioAudioInputEngine {
       }
 
       InputDevice? targetDevice;
-      if (_selectedDeviceId.isNotEmpty && _selectedDeviceId != 'default') {
+      final normalizedSelected = normalizeDeviceId(_selectedDeviceId);
+      if (normalizedSelected.isNotEmpty && normalizedSelected != 'default') {
         try {
           final devices = await recorder.listInputDevices();
           for (final d in devices) {
-            if (d.id == _selectedDeviceId) {
+            if (normalizeDeviceId(d.id) == normalizedSelected) {
               targetDevice = d;
               break;
             }
