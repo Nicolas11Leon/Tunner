@@ -203,7 +203,7 @@ class TunerVmContext {
   String activeStudioThemeId = 'studio_oled_monochrome';
   final List<TunnerThemePalette> customPalettes = [];
   TimeSignature? customTimeSignatureOverride;
-  AppDisplayMode displayMode = AppDisplayMode.conservatoryPro;
+  AppDisplayMode displayMode = AppDisplayMode.essential;
 
   MixerConsoleEntity mixerConsole = MixerConsoleEntity.defaultSetup();
   double referencePitch = 440.0;

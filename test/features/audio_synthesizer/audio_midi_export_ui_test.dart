@@ -5,6 +5,7 @@ import 'package:tunner/features/tuner_screen.dart';
 import 'package:tunner/features/tuner_viewmodel.dart';
 import 'package:tunner/features/workspaces/domain/workspace_type.dart';
 import 'package:tunner/features/audio_synthesizer/presentation/audio_midi_export_modal.dart';
+import 'package:tunner/features/persistence/domain/app_user_settings_entity.dart';
 import 'package:tunner/features/tuner/domain/i_pitch_detector_service.dart';
 import 'package:tunner/features/metronome/domain/i_metronome_service.dart';
 
@@ -122,6 +123,7 @@ void main() {
         tester.view.devicePixelRatio = 1.0;
         addTearDown(() => tester.view.resetPhysicalSize());
 
+        viewModel.setDisplayMode(AppDisplayMode.conservatoryPro);
         viewModel.setWorkspace(WorkspaceType.composition);
         await tester.pumpWidget(createScreenTestApp());
         await tester.pumpAndSettle();

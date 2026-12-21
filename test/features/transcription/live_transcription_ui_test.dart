@@ -5,6 +5,7 @@ import 'package:tunner/features/tuner_screen.dart';
 import 'package:tunner/features/tuner_viewmodel.dart';
 import 'package:tunner/features/tuner/domain/i_pitch_detector_service.dart';
 import 'package:tunner/features/metronome/domain/i_metronome_service.dart';
+import 'package:tunner/features/persistence/domain/app_user_settings_entity.dart';
 import 'package:tunner/features/practice_recorder/domain/i_practice_recorder_service.dart';
 import 'package:tunner/features/practice_recorder/domain/i_audio_playback_service.dart';
 
@@ -95,6 +96,7 @@ void main() {
         tester.view.resetPhysicalSize();
       });
 
+      viewModel.setDisplayMode(AppDisplayMode.conservatoryPro);
       await tester.pumpWidget(createWidgetUnderTest());
       await tester.pump();
 

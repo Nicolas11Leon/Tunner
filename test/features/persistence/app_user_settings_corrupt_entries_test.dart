@@ -33,7 +33,7 @@ void main() {
         expect(restored.isSmartWaitEnabled, isFalse);
         expect(restored.selectedThemeId, 'obsidian_studio');
         expect(restored.activeScoreId, isNull);
-        expect(restored.displayMode, AppDisplayMode.conservatoryPro);
+        expect(restored.displayMode, AppDisplayMode.essential);
         expect(restored.targetRenderFps, 60);
         expect(restored.centsPrecision, 0.1);
         expect(restored.pitchRangePercent, 8.0);
@@ -96,7 +96,7 @@ void main() {
       });
       expect(restored.taskStatuses, {'lesson-a': 'complete'});
       expect(restored.completedLessonIds, ['lesson-a']);
-      expect(restored.displayMode, AppDisplayMode.conservatoryPro);
+      expect(restored.displayMode, AppDisplayMode.essential);
       expect(diagnostics, isNotEmpty);
       expect(
         diagnostics.any((message) => message.contains('earTrainingItemsJson')),

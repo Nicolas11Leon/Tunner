@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:tunner/features/metronome/domain/i_metronome_service.dart';
+import 'package:tunner/features/persistence/data/memory_persistence_service.dart';
+import 'package:tunner/features/persistence/domain/app_user_settings_entity.dart';
 import 'package:tunner/features/tuner/domain/i_pitch_detector_service.dart';
 import 'package:tunner/features/tuner/presentation/tuner_screen.dart';
 import 'package:tunner/features/tuner/presentation/tuner_viewmodel.dart';
@@ -48,7 +50,13 @@ void main() {
       viewModel = TunerViewModel(
         pitchService: pitchService,
         metronomeService: _MetronomeService(),
+        persistenceService: MemoryPersistenceService(
+          const AppUserSettingsEntity(
+            displayMode: AppDisplayMode.conservatoryPro,
+          ),
+        ),
       );
+      viewModel.setDisplayMode(AppDisplayMode.conservatoryPro);
       routeObserver = _PushCounter();
       addTearDown(viewModel.dispose);
     });

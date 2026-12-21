@@ -127,6 +127,7 @@ void main() {
     testWidgets(
       'TunerScreen displays temperament chip and opens modal upon tap',
       (tester) async {
+        viewModel.setDisplayMode(AppDisplayMode.conservatoryPro);
         await tester.pumpWidget(
           ChangeNotifierProvider<TunerViewModel>.value(
             value: viewModel,

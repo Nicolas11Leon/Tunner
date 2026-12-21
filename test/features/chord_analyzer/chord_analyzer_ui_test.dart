@@ -196,17 +196,17 @@ void main() {
       );
       await tester.pump();
 
-      // En Modo Pro inicial
-      expect(find.byKey(const Key('pro_chord_modal_btn')), findsOneWidget);
-
-      // Cambiar a Modo Esencial
-      viewModel.setDisplayMode(AppDisplayMode.essential);
-      await tester.pump();
-
+      // En Modo Esencial inicial
       expect(
         find.byKey(const Key('essential_chord_modal_btn')),
         findsOneWidget,
       );
+
+      // Cambiar a Modo Pro
+      viewModel.setDisplayMode(AppDisplayMode.conservatoryPro);
+      await tester.pump();
+
+      expect(find.byKey(const Key('pro_chord_modal_btn')), findsOneWidget);
 
       await tester.pump(const Duration(milliseconds: 70));
     });

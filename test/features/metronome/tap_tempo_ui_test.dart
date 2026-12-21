@@ -8,6 +8,7 @@ import 'package:tunner/features/instrument/data/instrument_transposition_service
 import 'package:tunner/features/metronome/domain/i_metronome_service.dart';
 import 'package:tunner/features/metronome/presentation/tap_tempo_modal.dart';
 import 'package:tunner/features/persistence/data/json_local_persistence_service.dart';
+import 'package:tunner/features/persistence/domain/app_user_settings_entity.dart';
 import 'package:tunner/features/practice_evaluator/data/practice_evaluator_service.dart';
 import 'package:tunner/features/practice_recorder/data/audio_playback_service.dart';
 import 'package:tunner/features/practice_recorder/data/practice_recorder_service.dart';
@@ -152,6 +153,7 @@ void main() {
         tester.view.devicePixelRatio = 1.0;
         addTearDown(() => tester.view.resetPhysicalSize());
 
+        viewModel.setDisplayMode(AppDisplayMode.conservatoryPro);
         await tester.pumpWidget(buildTestApp(const TunerScreen()));
         await tester.pump();
 

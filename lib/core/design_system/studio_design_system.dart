@@ -25,3 +25,7 @@ export 'molecules/studio_workspace_tab_bar.dart';
 // Organismos
 export 'organisms/studio_desktop_app_shell.dart';
 export 'organisms/studio_workbench_shell.dart';
+
+// Presentación / Divulgación Progresiva (UX-001)
+export 'presentation/studio_advanced_section.dart';
+export 'presentation/studio_experience_mode_toggle.dart';
