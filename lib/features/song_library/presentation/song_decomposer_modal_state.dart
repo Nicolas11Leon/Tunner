@@ -46,6 +46,13 @@ abstract class _SongDecomposerStateBase extends State<SongDecomposerModal> {
     super.dispose();
   }
 
+  static const List<TimeSignature> _supportedEditorTimeSignatures = [
+    TimeSignature.commonTime44,
+    TimeSignature.waltzTime34,
+    TimeSignature.marchTime24,
+    TimeSignature.compoundTime68,
+  ];
+
   void _applyTemplate(SongDecompositionTemplate template) {
     setState(() {
       _titleController.text = template.title;
@@ -56,9 +63,36 @@ abstract class _SongDecomposerStateBase extends State<SongDecomposerModal> {
       _selectedTab = 0;
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(
         content: Text("Plantilla '${template.title}' cargada en el editor."),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _applyAlexandriaPreset(AlexandriaSongPreset preset) {
+    final serialized = ScoreNotationSerializer.serializeAlexandriaPreset(
+      preset,
+    );
+    setState(() {
+      _titleController.text = preset.title;
+      _composerController.text = 'Alejandría • ${preset.genre}';
+      _bpm = serialized.bpm;
+      if (_supportedEditorTimeSignatures.contains(serialized.timeSignature)) {
+        _timeSignature = serialized.timeSignature;
+      }
+      if (serialized.notation.isNotEmpty) {
+        _notationController.text = serialized.notation;
+      }
+      _selectedTab = 0;
+    });
+
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(
+          "Obra de Alejandría '${preset.title}' cargada en el editor.",
+        ),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -70,21 +104,9 @@ abstract class _SongDecomposerStateBase extends State<SongDecomposerModal> {
     String? customComposer,
     int? customBpm,
   }) {
-    final measureStrings = <String>[];
-    for (final measure in score.measures) {
-      if (measure.notes.isEmpty) continue;
-      final tokens = measure.notes
-          .map((n) {
-            if (n.isRest || n.noteName == '--' || n.noteName.isEmpty) {
-              return '_:${n.durationTicks}';
-            }
-            return '${n.noteName}:${n.durationTicks}';
-          })
-          .join(' ');
-      if (tokens.isNotEmpty) {
-        measureStrings.add(tokens);
-      }
-    }
+    final serializedNotation = ScoreNotationSerializer.serializeMeasures(
+      score.measures,
+    );
 
     setState(() {
       _titleController.text = customTitle ?? score.title;
@@ -92,11 +114,14 @@ abstract class _SongDecomposerStateBase extends State<SongDecomposerModal> {
         _composerController.text = customComposer;
       }
       _bpm = (customBpm ?? score.baseBpm).clamp(40, 220);
-      if (score.measures.isNotEmpty) {
+      if (score.measures.isNotEmpty &&
+          _supportedEditorTimeSignatures.contains(
+            score.measures.first.timeSignature,
+          )) {
         _timeSignature = score.measures.first.timeSignature;
       }
-      if (measureStrings.isNotEmpty) {
-        _notationController.text = measureStrings.join(' | ');
+      if (serializedNotation.isNotEmpty) {
+        _notationController.text = serializedNotation;
       }
       _selectedTab = 0;
     });

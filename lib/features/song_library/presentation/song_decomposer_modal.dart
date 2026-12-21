@@ -14,6 +14,7 @@ import '../../instrument/domain/instrument_profile_entity.dart';
 import '../../tuner_viewmodel.dart';
 import '../domain/alexandria_library_catalog.dart';
 import '../domain/ensemble_decomposition_entities.dart';
+import '../domain/score_notation_serializer.dart';
 import '../domain/song_decomposer_service.dart';
 import '../../universal_importer/presentation/score_import_tab_view.dart';
 import 'alexandria_song_catalog_list.dart';

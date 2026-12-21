@@ -385,14 +385,7 @@ mixin _SongDecomposerTemplates
         const SizedBox(height: 8),
         AlexandriaSongCatalogList(
           presets: AlexandriaLibraryCatalog.presets,
-          onSelectPreset: (preset) {
-            setState(() {
-              _titleController.text = preset.title;
-              _composerController.text = 'Alejandría • ${preset.genre}';
-              _bpm = preset.bpm.round().clamp(40, 220);
-              _selectedTab = 0;
-            });
-          },
+          onSelectPreset: _applyAlexandriaPreset,
         ),
       ],
     );
