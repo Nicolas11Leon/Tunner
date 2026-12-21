@@ -29,6 +29,7 @@ import '../domain/port_id.dart';
 import '../domain/rack_module_entity.dart';
 import '../domain/signal_bus.dart';
 import '../domain/signal_type.dart';
+import '../domain/synergy_policy_engine.dart';
 
 part 'modular_rack_viewmodel_signals.dart';
 part 'modular_rack_viewmodel_modules.dart';
