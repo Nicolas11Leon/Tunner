@@ -11,6 +11,7 @@ import '../domain/i_audio_playback_service.dart';
 import '../domain/i_practice_recorder_service.dart';
 import '../domain/multitrack_session_entity.dart';
 import '../domain/practice_recording_entity.dart';
+import 'practice_recorder_playback_delegate.dart';
 import 'practice_recorder_spectral_queue.dart';
 
 /// Controlador cohesivo dedicado a la grabación de práctica, reproducción de tomas,
@@ -19,7 +20,6 @@ class PracticeRecorderController {
   static const int maxWaveformPeaks = 120;
   static const int _maxRawWaveformBuffer = 16384;
   final IPracticeRecorderService _recorderService;
-  final IAudioPlaybackService _playbackService;
   final ILocalPersistenceService _persistenceService;
   final IPlatformFileGateway _platformFileGateway;
   final Future<String> Function()? _recordingPathProvider;
@@ -39,17 +39,13 @@ class PracticeRecorderController {
   final List<TimedPitchSample> _currentPitchTrack = [];
   final List<TimedSpectralSample> _currentSpectralTrack = [];
   late final PracticeRecorderSpectralQueue _spectralQueue;
+  late final PracticeRecorderPlaybackDelegate _playback;
   int _recordingGeneration = 0;
   bool _isDisposed = false;
 
   PracticeRecordingEntity? _activeRecording;
   final List<PracticeRecordingEntity> _recordingHistory = [];
   late MultiTrackSessionEntity _multiTrackSession;
-
-  bool _isPlayingAudio = false;
-  Duration _playbackPosition = Duration.zero;
-  Duration _playbackDuration = Duration.zero;
-  double _playbackSpeed = 1.0;
 
   final Completer<void> _initCompleter = Completer<void>();
 
@@ -66,13 +62,17 @@ class PracticeRecorderController {
     IHeavyComputeRunner heavyComputeRunner = const InlineHeavyComputeRunner(),
     IStudioLogger logger = const NoOpStudioLogger(),
   }) : _recorderService = recorderService,
-       _playbackService = playbackService,
        _persistenceService = persistenceService,
        _platformFileGateway = platformFileGateway,
        _recordingPathProvider = recordingPathProvider,
        _onNotify = onNotify,
        _onAutoSave = onAutoSave,
        _logger = logger {
+    _playback = PracticeRecorderPlaybackDelegate(
+      playbackService: playbackService,
+      onNotify: onNotify,
+      logger: logger,
+    );
     _spectralQueue = PracticeRecorderSpectralQueue(
       runner: heavyComputeRunner,
       logger: logger,
@@ -110,10 +110,11 @@ class PracticeRecorderController {
       List.unmodifiable(_recordingHistory);
   List<PracticeRecordingEntity> get rawRecordingHistory => _recordingHistory;
   MultiTrackSessionEntity get multiTrackSession => _multiTrackSession;
-  bool get isPlayingAudio => _isPlayingAudio;
-  Duration get playbackPosition => _playbackPosition;
-  Duration get playbackDuration => _playbackDuration;
-  double get playbackSpeed => _playbackSpeed;
+  bool get isPlayingAudio => _playback.isPlayingAudio;
+  Duration get playbackPosition => _playback.playbackPosition;
+  Duration get playbackDuration => _playback.playbackDuration;
+  double get playbackSpeed => _playback.playbackSpeed;
+  String? get playbackError => _playback.playbackError;
   Future<void> get isInitialized => _initCompleter.future;
   int get replacedSpectralJobs => _spectralQueue.replacedJobs;
   int get queuedSpectralJobs => _spectralQueue.queuedJobs;
@@ -170,18 +171,13 @@ class PracticeRecorderController {
     }
   }
 
-  void updatePlaybackPosition(Duration pos) {
-    _playbackPosition = pos;
-  }
+  void updatePlaybackPosition(Duration pos) => _playback.updatePosition(pos);
 
-  void updatePlaybackDuration(Duration dur) {
-    _playbackDuration = dur;
-  }
+  void updatePlaybackDuration(Duration dur) => _playback.updateDuration(dur);
 
-  void markPlaybackComplete() {
-    _isPlayingAudio = false;
-    _playbackPosition = Duration.zero;
-  }
+  void markPlaybackComplete() => _playback.markComplete();
+
+  void clearPlaybackError() => _playback.clearError();
 
   void setMultiTrackSession(MultiTrackSessionEntity session) {
     _multiTrackSession = session;
@@ -232,7 +228,7 @@ class PracticeRecorderController {
     }
     _isStartingRecording = true;
     try {
-      if (_isPlayingAudio) {
+      if (_playback.isPlayingAudio) {
         await stopActiveRecordingPlayback();
       }
       if (_isDisposed || _isStoppingRecording) return;
@@ -245,6 +241,7 @@ class PracticeRecorderController {
       _currentPitchTrack.clear();
       _currentSpectralTrack.clear();
       _recordingDuration = Duration.zero;
+      _playback.clearError(notify: false);
       final path = await _getRecordingPath();
 
       try {
@@ -368,63 +365,19 @@ class PracticeRecorderController {
     final toPlay = targetRecording ?? _activeRecording;
     if (toPlay == null) return;
     _activeRecording = toPlay;
-    final path = toPlay.filePath.trim();
-    if (path.isEmpty) {
-      if (_isPlayingAudio) {
-        await _playbackService.stop();
-      }
-      _isPlayingAudio = false;
-      _playbackPosition = Duration.zero;
-      _logger.warning(
-        'PracticeRecorderController',
-        'No existe archivo valido para reproducir la grabacion ${toPlay.id}.',
-      );
-      _onNotify();
-      return;
-    }
-
-    try {
-      await _playbackService.play(path);
-      _isPlayingAudio = true;
-    } catch (e, st) {
-      _isPlayingAudio = false;
-      _logger.warning(
-        'PracticeRecorderController',
-        'Error reproduciendo la grabacion ${toPlay.id}: $e',
-        error: e,
-        stackTrace: st,
-      );
-    }
-    _onNotify();
+    await _playback.playRecording(toPlay);
   }
 
-  Future<void> pauseActiveRecording() async {
-    await _playbackService.pause();
-    _isPlayingAudio = false;
-    _onNotify();
-  }
+  Future<void> pauseActiveRecording() => _playback.pause();
 
-  Future<void> stopActiveRecordingPlayback() async {
-    await _playbackService.stop();
-    _isPlayingAudio = false;
-    _playbackPosition = Duration.zero;
-    _onNotify();
-  }
+  Future<void> stopActiveRecordingPlayback() => _playback.stop();
 
-  Future<void> seekPlayback(Duration position) async {
-    await _playbackService.seek(position);
-    _playbackPosition = position;
-    _onNotify();
-  }
+  Future<void> seekPlayback(Duration position) => _playback.seek(position);
 
-  Future<void> setPlaybackSpeed(double speed) async {
-    _playbackSpeed = speed;
-    await _playbackService.setPlaybackRate(speed);
-    _onNotify();
-  }
+  Future<void> setPlaybackSpeed(double speed) => _playback.setSpeed(speed);
 
   void discardActiveRecording() {
-    if (_isPlayingAudio) {
+    if (_playback.isPlayingAudio) {
       unawaited(stopActiveRecordingPlayback());
     }
     if (_activeRecording != null) {
@@ -432,6 +385,7 @@ class PracticeRecorderController {
       _onAutoSave();
     }
     _activeRecording = null;
+    _playback.clearError(notify: false);
     _onNotify();
   }
 
@@ -441,6 +395,7 @@ class PracticeRecorderController {
       _activeRecording = _recordingHistory.isNotEmpty
           ? _recordingHistory.first
           : null;
+      _playback.clearError(notify: false);
     }
     _onAutoSave();
     _onNotify();
@@ -537,63 +492,29 @@ class PracticeRecorderController {
     _onNotify();
   }
 
-  void setTakeMute(String takeId, bool isMuted) {
-    final updated = _multiTrackSession.takes.map((t) {
-      return t.id == takeId ? t.copyWith(isMuted: isMuted) : t;
-    }).toList();
+  void _updateTake(
+    String takeId,
+    PracticeTakeEntity Function(PracticeTakeEntity) transform,
+  ) {
+    final updated = _multiTrackSession.takes
+        .map((t) => t.id == takeId ? transform(t) : t)
+        .toList();
     _multiTrackSession = _multiTrackSession.copyWith(takes: updated);
     _onAutoSave();
     _onNotify();
   }
 
-  void setTakeSolo(String takeId, bool isSolo) {
-    final updated = _multiTrackSession.takes.map((t) {
-      return t.id == takeId ? t.copyWith(isSolo: isSolo) : t;
-    }).toList();
-    _multiTrackSession = _multiTrackSession.copyWith(takes: updated);
-    _onAutoSave();
-    _onNotify();
-  }
+  void setTakeMute(String takeId, bool isMuted) =>
+      _updateTake(takeId, (t) => t.copyWith(isMuted: isMuted));
 
-  void setTakeGain(String takeId, double gain) {
-    final updated = _multiTrackSession.takes.map((t) {
-      return t.id == takeId ? t.copyWith(gain: gain) : t;
-    }).toList();
-    _multiTrackSession = _multiTrackSession.copyWith(takes: updated);
-    _onAutoSave();
-    _onNotify();
-  }
+  void setTakeSolo(String takeId, bool isSolo) =>
+      _updateTake(takeId, (t) => t.copyWith(isSolo: isSolo));
 
-  Future<void> playTakeAudio(PracticeTakeEntity take) async {
-    final path = take.filePath.trim();
-    if (path.isEmpty) {
-      if (_isPlayingAudio) {
-        await _playbackService.stop();
-      }
-      _isPlayingAudio = false;
-      _playbackPosition = Duration.zero;
-      _logger.warning(
-        'PracticeRecorderController',
-        'No existe archivo valido para reproducir la toma ${take.id}.',
-      );
-      _onNotify();
-      return;
-    }
+  void setTakeGain(String takeId, double gain) =>
+      _updateTake(takeId, (t) => t.copyWith(gain: gain));
 
-    try {
-      await _playbackService.play(path);
-      _isPlayingAudio = true;
-    } catch (e, st) {
-      _isPlayingAudio = false;
-      _logger.warning(
-        'PracticeRecorderController',
-        'Error reproduciendo la toma ${take.id}: $e',
-        error: e,
-        stackTrace: st,
-      );
-    }
-    _onNotify();
-  }
+  Future<void> playTakeAudio(PracticeTakeEntity take) =>
+      _playback.playTake(take);
 
   Future<void> loadSettingsInto(
     void Function(AppUserSettingsEntity settings) applySettings,

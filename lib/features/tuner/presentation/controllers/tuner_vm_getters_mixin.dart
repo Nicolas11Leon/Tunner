@@ -175,6 +175,7 @@ mixin TunerVmGettersMixin on TunerVmBase {
   Duration get playbackPosition => vmCtx.recorderController.playbackPosition;
   Duration get playbackDuration => vmCtx.recorderController.playbackDuration;
   double get playbackSpeed => vmCtx.recorderController.playbackSpeed;
+  String? get playbackError => vmCtx.recorderController.playbackError;
   MultiTrackSessionEntity get multiTrackSession =>
       vmCtx.recorderController.multiTrackSession;
   Future<void> get isInitialized => vmCtx.recorderController.isInitialized;
