@@ -425,4 +425,85 @@ mixin _ModularRackViewModelModules on _ModularRackViewModelBase {
     signalBus.removeConnection(connectionId);
     notifyListeners();
   }
+
+  /// Auto-conecta las rutas recomendadas entre modulos activos del rack,
+  /// priorizando las Hiper-Sinergias validadas por [SynergyPolicyEngine]
+  /// sin duplicar cables ni crear ciclos en el grafo DAG del [SignalBus].
+  int autoConnectRecommended() {
+    final allOutputs = <PortId>[];
+    final allInputs = <PortId>[];
+    for (final module in _activeModules) {
+      allOutputs.addAll(module.outputPorts);
+      allInputs.addAll(module.inputPorts);
+    }
+
+    int addedCount = 0;
+
+    bool hasLink(PortId src, PortId dst) {
+      return signalBus.activeConnections.any(
+        (c) => c.sourcePort == src && c.destinationPort == dst,
+      );
+    }
+
+    bool wouldCreateCycle(String sourceModuleId, String destinationModuleId) {
+      if (sourceModuleId == destinationModuleId) return true;
+      final adjacency = <String, Set<String>>{};
+      for (final conn in signalBus.activeConnections) {
+        final dest = conn.destinationPort;
+        if (dest == null) continue;
+        adjacency
+            .putIfAbsent(conn.sourcePort.ownerModuleId, () => <String>{})
+            .add(dest.ownerModuleId);
+      }
+      final visited = <String>{destinationModuleId};
+      final queue = <String>[destinationModuleId];
+      while (queue.isNotEmpty) {
+        final current = queue.removeAt(0);
+        final neighbors = adjacency[current];
+        if (neighbors == null) continue;
+        for (final next in neighbors) {
+          if (next == sourceModuleId) return true;
+          if (visited.add(next)) {
+            queue.add(next);
+          }
+        }
+      }
+      return false;
+    }
+
+    void connectPass({required bool hyperSynergyOnly}) {
+      for (final outPort in allOutputs) {
+        for (final inPort in allInputs) {
+          if (outPort.ownerModuleId == inPort.ownerModuleId) continue;
+          if (outPort.signalType != inPort.signalType) continue;
+          if (hasLink(outPort, inPort)) continue;
+          if (wouldCreateCycle(outPort.ownerModuleId, inPort.ownerModuleId)) {
+            continue;
+          }
+
+          final validation = SynergyPolicyEngine.validateConnection(
+            sourcePort: outPort,
+            destinationPort: inPort,
+          );
+          if (!validation.isApproved) continue;
+          if (hyperSynergyOnly && !validation.isHyperSynergy) continue;
+
+          signalBus.addConnection(
+            ModuleConnection.pointToPoint(source: outPort, destination: inPort),
+          );
+          addedCount++;
+        }
+      }
+    }
+
+    connectPass(hyperSynergyOnly: true);
+    if (addedCount == 0 && signalBus.activeConnections.isEmpty) {
+      connectPass(hyperSynergyOnly: false);
+    }
+
+    if (addedCount > 0) {
+      notifyListeners();
+    }
+    return addedCount;
+  }
 }

@@ -42,6 +42,13 @@ class StudioPatchbayModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: viewModel,
+      builder: (context, _) => _buildContent(context),
+    );
+  }
+
+  Widget _buildContent(BuildContext context) {
     final tokens = StudioThemeScope.tokensOf(context);
     final modules = viewModel.activeModules;
     final activeConnections = viewModel.signalBus.activeConnections;
@@ -104,6 +111,7 @@ class StudioPatchbayModal extends StatelessWidget {
               Expanded(
                 child: Text(
                   'MATRIZ DE CONECTORES Y PATCHBAY VIRTUAL',
+                  key: const Key('patchbay_modal_title'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -114,8 +122,9 @@ class StudioPatchbayModal extends StatelessWidget {
                   ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               Container(
+                key: const Key('patchbay_active_routes_badge'),
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: tokens.accentSuccess.withValues(alpha: 0.15),
@@ -136,10 +145,77 @@ class StudioPatchbayModal extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Enruta las salidas de tus herramientas hacia entradas compatibles con latencia cero (<1 ms).',
-            style: TextStyle(color: tokens.textMuted, fontSize: 11),
+          const SizedBox(height: 6),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final subtitle = Text(
+                'Enruta las salidas de tus herramientas hacia entradas compatibles con latencia cero (<1 ms).',
+                style: TextStyle(color: tokens.textMuted, fontSize: 11),
+              );
+              final autoConnectButton = OutlinedButton.icon(
+                key: const Key('patchbay_auto_connect_btn'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: tokens.accentPrimary,
+                  side: BorderSide(
+                    color: tokens.accentPrimary.withValues(alpha: 0.6),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                icon: StudioIcon(
+                  StudioIconId.uiAutomations,
+                  size: 14,
+                  color: tokens.accentPrimary,
+                  tintCustomAsset: true,
+                ),
+                label: const Text(
+                  'Auto-conectar recomendado',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                ),
+                onPressed: () {
+                  final added = viewModel.autoConnectRecommended();
+                  final message = added == 1
+                      ? 'Se conectó 1 ruta recomendada.'
+                      : added > 1
+                      ? 'Se conectaron $added rutas recomendadas.'
+                      : 'Todas las rutas recomendadas ya están conectadas.';
+                  final messenger = ScaffoldMessenger.maybeOf(context);
+                  messenger?.hideCurrentSnackBar();
+                  messenger?.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        message,
+                        style: TextStyle(color: tokens.textPrimary),
+                      ),
+                      backgroundColor: tokens.elevatedSurface,
+                    ),
+                  );
+                },
+              );
+
+              if (constraints.maxWidth < 460) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    subtitle,
+                    const SizedBox(height: 8),
+                    autoConnectButton,
+                  ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(child: subtitle),
+                  const SizedBox(width: 8),
+                  autoConnectButton,
+                ],
+              );
+            },
           ),
           if (focusPort != null) ...[
             const SizedBox(height: 8),
@@ -312,7 +388,7 @@ class StudioPatchbayModal extends StatelessWidget {
             ),
 
           const SizedBox(height: 16),
-          const Divider(height: 1, color: Colors.white12),
+          Divider(height: 1, color: tokens.borderHairline),
           const SizedBox(height: 12),
 
           // Selector de nuevo enlace
@@ -461,7 +537,9 @@ class StudioPatchbayModal extends StatelessWidget {
                                       );
 
                                   final chipBg = !validation.isApproved
-                                      ? Colors.redAccent.withValues(alpha: 0.14)
+                                      ? tokens.accentDanger.withValues(
+                                          alpha: 0.14,
+                                        )
                                       : isConnected
                                       ? tokens.accentSuccess.withValues(
                                           alpha: 0.2,
@@ -473,7 +551,7 @@ class StudioPatchbayModal extends StatelessWidget {
                                       : tokens.elevatedSurface;
 
                                   final chipBorder = !validation.isApproved
-                                      ? Colors.redAccent
+                                      ? tokens.accentDanger
                                       : isConnected
                                       ? tokens.accentSuccess
                                       : isFocusedInput
@@ -491,7 +569,7 @@ class StudioPatchbayModal extends StatelessWidget {
                                       : StudioIconId.modulePatchbay;
 
                                   final chipColor = !validation.isApproved
-                                      ? Colors.redAccent
+                                      ? tokens.accentDanger
                                       : isConnected
                                       ? tokens.accentSuccess
                                       : validation.isHyperSynergy
@@ -519,7 +597,7 @@ class StudioPatchbayModal extends StatelessWidget {
                                         '${targetMod?.title ?? inp.ownerModuleId} (${inp.id})',
                                         style: TextStyle(
                                           color: !validation.isApproved
-                                              ? Colors.redAccent
+                                              ? tokens.accentDanger
                                               : isConnected
                                               ? tokens.accentSuccess
                                               : tokens.textPrimary,
@@ -556,7 +634,8 @@ class StudioPatchbayModal extends StatelessWidget {
                                           ).showSnackBar(
                                             SnackBar(
                                               content: Text(msg),
-                                              backgroundColor: Colors.redAccent,
+                                              backgroundColor:
+                                                  tokens.accentDanger,
                                             ),
                                           );
                                           return;
