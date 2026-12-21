@@ -273,6 +273,7 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_start_playback(TunnerAudioEngine* eng
         engine, &playback_device_id_obj
     );
     if (engine->selected_output_device_id[0] != '\0' &&
+        strcmp(engine->selected_output_device_id, "default") != 0 &&
         pPlaybackDeviceID == NULL) {
         return -2;
     }
