@@ -11,8 +11,10 @@ import '../domain/i_audio_playback_service.dart';
 import '../domain/i_practice_recorder_service.dart';
 import '../domain/multitrack_session_entity.dart';
 import '../domain/practice_recording_entity.dart';
+import 'practice_recorder_error_mapper.dart';
 import 'practice_recorder_playback_delegate.dart';
 import 'practice_recorder_spectral_queue.dart';
+import 'practice_recorder_storage_helper.dart';
 
 /// Controlador cohesivo dedicado a la grabación de práctica, reproducción de tomas,
 /// sesiones multipista (comparador espectral) y persistencia offline del estudio.
@@ -21,15 +23,15 @@ class PracticeRecorderController {
   static const int _maxRawWaveformBuffer = 16384;
   final IPracticeRecorderService _recorderService;
   final ILocalPersistenceService _persistenceService;
-  final IPlatformFileGateway _platformFileGateway;
-  final Future<String> Function()? _recordingPathProvider;
   final void Function() _onNotify;
   final void Function() _onAutoSave;
   final IStudioLogger _logger;
+  late final PracticeRecorderStorageHelper _storageHelper;
 
   bool _isAudioRecording = false;
   bool _isStartingRecording = false;
   bool _isStoppingRecording = false;
+  String? _lastRecordingError;
   Duration _recordingDuration = Duration.zero;
   Timer? _recordingTimer;
   final Stopwatch _recordingStopwatch = Stopwatch();
@@ -63,8 +65,6 @@ class PracticeRecorderController {
     IStudioLogger logger = const NoOpStudioLogger(),
   }) : _recorderService = recorderService,
        _persistenceService = persistenceService,
-       _platformFileGateway = platformFileGateway,
-       _recordingPathProvider = recordingPathProvider,
        _onNotify = onNotify,
        _onAutoSave = onAutoSave,
        _logger = logger {
@@ -72,6 +72,12 @@ class PracticeRecorderController {
       playbackService: playbackService,
       onNotify: onNotify,
       logger: logger,
+    );
+    _storageHelper = PracticeRecorderStorageHelper(
+      platformFileGateway: platformFileGateway,
+      recorderService: recorderService,
+      logger: logger,
+      recordingPathProvider: recordingPathProvider,
     );
     _spectralQueue = PracticeRecorderSpectralQueue(
       runner: heavyComputeRunner,
@@ -85,7 +91,15 @@ class PracticeRecorderController {
 
   bool get isAudioRecording => _isAudioRecording;
   bool get isStoppingRecording => _isStoppingRecording;
+  String? get lastRecordingError => _lastRecordingError;
   Duration get recordingDuration => _recordingDuration;
+
+  /// Limpia el último error visible de grabación y notifica a la interfaz.
+  void clearRecordingError() {
+    if (_lastRecordingError == null) return;
+    _lastRecordingError = null;
+    _onNotify();
+  }
   List<double> get currentWaveformPeaks {
     _refreshWaveformPeaksIfNeeded();
     return List.unmodifiable(_currentWaveformPeaks);
@@ -193,41 +207,16 @@ class PracticeRecorderController {
     _currentSpectralTrack.clear();
   }
 
-  Future<String> _getRecordingPath() async {
-    if (_recordingPathProvider != null) {
-      return _recordingPathProvider();
-    }
-    try {
-      final dirPath = await _platformFileGateway.getDocumentsDirectoryPath();
-      return '$dirPath/take_${DateTime.now().millisecondsSinceEpoch}.wav';
-    } catch (e, st) {
-      _logger.warning(
-        'PracticeRecorderController',
-        'Fallback a directorio temporal para grabacion: $e',
-        error: e,
-        stackTrace: st,
-      );
-      try {
-        final tempDir = await _platformFileGateway.getTemporaryDirectoryPath();
-        return '$tempDir/tunner_take_${DateTime.now().millisecondsSinceEpoch}.wav';
-      } catch (tempError, tempSt) {
-        _logger.warning(
-          'PracticeRecorderController',
-          'Fallback a ruta relativa para grabacion: $tempError',
-          error: tempError,
-          stackTrace: tempSt,
-        );
-        return 'tunner_take_${DateTime.now().millisecondsSinceEpoch}.wav';
-      }
-    }
-  }
-
   Future<void> startPracticeRecording() async {
     if (_isAudioRecording || _isStartingRecording || _isStoppingRecording) {
       return;
     }
     _isStartingRecording = true;
     try {
+      if (_lastRecordingError != null) {
+        _lastRecordingError = null;
+        _onNotify();
+      }
       if (_playback.isPlayingAudio) {
         await stopActiveRecordingPlayback();
       }
@@ -242,30 +231,30 @@ class PracticeRecorderController {
       _currentSpectralTrack.clear();
       _recordingDuration = Duration.zero;
       _playback.clearError(notify: false);
-      final path = await _getRecordingPath();
+      final path = await _storageHelper.resolveRecordingPath();
 
-      try {
-        await _recorderService.startRecording(destinationPath: path);
-        _isAudioRecording = true;
-        _recordingStopwatch
-          ..reset()
-          ..start();
-        _recordingTimer?.cancel();
-        _recordingTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-          _recordingDuration += const Duration(seconds: 1);
-          _onNotify();
-        });
+      await _recorderService.startRecording(destinationPath: path);
+      _isAudioRecording = true;
+      _lastRecordingError = null;
+      _recordingStopwatch
+        ..reset()
+        ..start();
+      _recordingTimer?.cancel();
+      _recordingTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        _recordingDuration += const Duration(seconds: 1);
         _onNotify();
-      } catch (e, st) {
-        _logger.warning(
-          'PracticeRecorderController',
-          'Error al iniciar grabacion de practica: $e',
-          error: e,
-          stackTrace: st,
-        );
-        _isAudioRecording = false;
-        _onNotify();
-      }
+      });
+      _onNotify();
+    } catch (e, st) {
+      _logger.warning(
+        'PracticeRecorderController',
+        'Error al iniciar grabacion de practica: $e',
+        error: e,
+        stackTrace: st,
+      );
+      _isAudioRecording = false;
+      _lastRecordingError = PracticeRecorderErrorMapper.describeStartError(e);
+      _onNotify();
     } finally {
       _isStartingRecording = false;
     }
@@ -340,7 +329,17 @@ class PracticeRecorderController {
           selectedTakeBId: take.id,
         );
         _onAutoSave();
+        _lastRecordingError = null;
       }
+    } catch (e, st) {
+      _logger.warning(
+        'PracticeRecorderController',
+        'Error al detener grabacion de practica: $e',
+        error: e,
+        stackTrace: st,
+      );
+      _lastRecordingError = PracticeRecorderErrorMapper.describeStopError(e);
+      rethrow;
     } finally {
       _isStoppingRecording = false;
       _onNotify();
@@ -353,7 +352,11 @@ class PracticeRecorderController {
   }) async {
     if (_isStoppingRecording || _isStartingRecording) return;
     if (_isAudioRecording) {
-      await stopPracticeRecording(songTitle: songTitle, bpm: bpm);
+      try {
+        await stopPracticeRecording(songTitle: songTitle, bpm: bpm);
+      } catch (_) {
+        // Error ya registrado y expuesto vía lastRecordingError.
+      }
     } else {
       await startPracticeRecording();
     }
@@ -569,33 +572,7 @@ class PracticeRecorderController {
   ]) async {
     final recording = target ?? _activeRecording;
     if (recording == null) return null;
-    final path = recording.filePath.trim();
-    if (path.isEmpty) return null;
-
-    final gateway = _platformFileGateway;
-    if (gateway is IStudioFileBytesReader) {
-      try {
-        final bytes = await (gateway as IStudioFileBytesReader).readFileBytes(
-          path,
-        );
-        if (bytes != null && bytes.isNotEmpty) {
-          return bytes;
-        }
-      } catch (e, st) {
-        _logger.warning(
-          'PracticeRecorderController',
-          'Error leyendo toma grabada via gateway: $e',
-          error: e,
-          stackTrace: st,
-        );
-      }
-    }
-
-    final recorder = _recorderService;
-    if (recorder is IRecordedTakeAudioReader) {
-      return (recorder as IRecordedTakeAudioReader).readRecordedWavBytes(path);
-    }
-    return null;
+    return _storageHelper.readRecordedWavBytes(recording);
   }
 
   void dispose() {

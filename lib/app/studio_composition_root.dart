@@ -358,6 +358,8 @@ class StudioCompositionRoot {
               audioSynthesizerService.isUsingNativeEngine
           ? NativeMetronomeService(nativeSequencer!, MetronomeService())
           : MetronomeService(),
+      // El motor nativo opera en modo solo-reproducción (startPlayback), por lo
+      // que el micrófono queda libre para grabación WAV simultánea vía record.
       recorderService: PracticeRecorderService(
         disablePlatformPlugin: _disablePlatformPlugins,
         isUsingNativeEngine: audioSynthesizerService.isUsingNativeEngine,
