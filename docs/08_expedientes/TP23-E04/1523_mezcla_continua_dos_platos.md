@@ -166,9 +166,9 @@ Puerta de calidad completa en local, sin tarjeta de sonido:
 |---|---|
 | Análisis, formato, tamaño de archivos y guiones de CI | Sin avisos |
 | Cobertura | 88,97 % (mínimo 70 %) |
-| Grupo 1, el de los platos | 872 pasan, 0 fallan |
 | Grupo 0 | 897 pasan, 3 fallan: las dos de iconos ([#1530](https://github.com/Nicolas11Leon/Tunner/issues/1530)), que ya fallan en `qa`, y una de tiempo |
-| Grupo 2 | 918 pasan, 1 falla: una de tiempo |
+| Grupo 1 | 872 pasan, 0 fallan |
+| Grupo 2, el de los platos | 918 pasan, 1 falla: una de tiempo |
 | Grupo 3 | 2253 pasan, 1 falla: la del registrador ([#1531](https://github.com/Nicolas11Leon/Tunner/issues/1531)), que ya falla en `qa` |
 
 Las dos de tiempo son `us_5_3_media_vault_playback_and_persistence_test.dart`, que espera 250 ms fijos, y `us_fs_02_fast_polyphonic_song_transcription_test.dart`, que exige menos de 800 ms. Fallaron con los cuatro grupos a la vez en un solo ordenador. Solas pasan tres de tres veces y no usan el código que cambia.
