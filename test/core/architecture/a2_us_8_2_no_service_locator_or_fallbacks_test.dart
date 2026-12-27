@@ -9,6 +9,24 @@ import 'package:tunner/core/file_system/data/studio_workspace_file_system_servic
 import 'import_graph/architecture_debt_allowlist.dart';
 import 'import_graph/import_graph_analyzer.dart';
 
+/// Argumentos propios de cada `name(...)` que aparece en [source].
+///
+/// Deja fuera lo que va entre paréntesis dentro de ellos: el registrador que
+/// recibe un servicio anidado no cuenta como recibido por el de fuera.
+Iterable<String> _argumentsOf(String name, String source) sync* {
+  for (final call in RegExp('(?<![\\w.])$name\\(').allMatches(source)) {
+    final own = StringBuffer();
+    var depth = 1;
+    for (var i = call.end; i < source.length && depth > 0; i++) {
+      final char = source[i];
+      if (char == '(') depth++;
+      if (depth == 1) own.write(char);
+      if (char == ')') depth--;
+    }
+    yield own.toString();
+  }
+}
+
 void main() {
   group('A2-US-8.2 (#375): No Service Locator, Singletons or Concrete Fallbacks', () {
     List<File> listDartFiles(Directory dir) {
@@ -162,6 +180,43 @@ void main() {
         offenders,
         isEmpty,
         reason: 'Application composition must inject its logger: $offenders',
+      );
+    });
+
+    test('ARCH-07: The GUI root gives its logger to every audio service', () {
+      final declaresLogger = RegExp(r'IStudioLogger\??\s+logger\b');
+      final root = File(
+        'lib/app/studio_composition_root.dart',
+      ).readAsStringSync();
+      final built = <String>{};
+      final forgotten = <String>{};
+
+      for (final file in [
+        ...listDartFiles(Directory('lib/core/audio')),
+        ...listDartFiles(Directory('lib/features/audio_synthesizer')),
+      ]) {
+        final source = file.readAsStringSync();
+        for (final match in RegExp(r'\bclass (\w+)').allMatches(source)) {
+          final name = match.group(1)!;
+          if (!_argumentsOf(name, source).any(declaresLogger.hasMatch)) {
+            continue;
+          }
+          for (final arguments in _argumentsOf(name, root)) {
+            built.add(name);
+            if (!arguments.contains('logger:')) forgotten.add(name);
+          }
+        }
+      }
+
+      // Evita que la prueba pase por no encontrar ninguno.
+      expect(
+        built,
+        containsAll(['NativeStudioAudioEngine', 'StudioAudioInputEngine']),
+      );
+      expect(
+        forgotten,
+        isEmpty,
+        reason: 'Audio services built without the injected logger: $forgotten',
       );
     });
 
