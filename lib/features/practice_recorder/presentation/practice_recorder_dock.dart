@@ -104,10 +104,11 @@ class _PracticeRecorderDockState extends State<PracticeRecorderDock>
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.error_outline_rounded,
+            StudioIcon(
+              StudioIconId.uiError,
               size: 16,
               color: tokens.accentDanger,
+              tintCustomAsset: true,
             ),
             const SizedBox(width: 8),
             Flexible(
@@ -141,7 +142,11 @@ class _PracticeRecorderDockState extends State<PracticeRecorderDock>
                 ),
               ),
               onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded, size: 14),
+              icon: const StudioIcon(
+                StudioIconId.uiRefresh,
+                size: 14,
+                tintCustomAsset: true,
+              ),
               label: const Text(
                 'Reintentar',
                 style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),

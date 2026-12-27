@@ -1,6 +1,6 @@
 /// Identificadores canónicos de iconografía para Tunner Studio.
 ///
-/// Consolida los 308 usos dispersos de Material Icons en 44 símbolos
+/// Consolida los 308 usos dispersos de Material Icons en 48 símbolos
 /// semánticos de estudio para permitir reemplazo progresivo por
 /// PNGs optimizados y SVGs vectoriales con identidad propia.
 enum StudioIconId {
@@ -44,7 +44,7 @@ enum StudioIconId {
   filePreset('file_preset'),
   toolTerminal('tool_terminal'),
 
-  // D. Shell, Ventanas y Controles UI (10)
+  // D. Shell, Ventanas y Controles UI (14)
   uiSearch('ui_search'),
   uiSettings('ui_settings'),
   uiAutomations('ui_automations'),
@@ -54,7 +54,11 @@ enum StudioIconId {
   uiLock('ui_lock'),
   uiPower('ui_power'),
   uiAddRemove('ui_add_remove'),
-  uiCloseConfirm('ui_close_confirm');
+  uiCloseConfirm('ui_close_confirm'),
+  uiClose('ui_close'),
+  uiRefresh('ui_refresh'),
+  uiError('ui_error'),
+  uiWarning('ui_warning');
 
   const StudioIconId(this.assetKey);
 

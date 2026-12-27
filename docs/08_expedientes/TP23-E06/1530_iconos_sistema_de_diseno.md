@@ -54,7 +54,7 @@ Color `textMuted` sobre el fondo del campo de texto, a 18 píxeles, con la image
 
 ### Dos efectos de cambiar `Icon` por `StudioIcon`
 
-1. **Imagen sin nombre.** `StudioIcon` dibuja el PNG con `Image.asset`, que por defecto se anuncia como imagen. No recibe ninguna etiqueta, así que el lector de pantalla encuentra una imagen sin nombre junto al campo de búsqueda. `Icon` sin etiqueta no se anuncia. Está en `lib/core/design_system/atoms/studio_icon.dart:259-284`.
+1. **Imagen sin nombre.** `StudioIcon` dibuja el PNG con `Image.asset`, que por defecto se anuncia como imagen. No recibe ninguna etiqueta, así que el lector de pantalla encuentra una imagen sin nombre junto al campo de búsqueda. `Icon` sin etiqueta no se anuncia. Está en `lib/core/design_system/atoms/studio_icon.dart:268,276`.
 2. **Tamaño.** El campo de texto impone un mínimo de 48 x 48 píxeles a su icono. `Icon` se centra y sigue midiendo 18; el PNG de `StudioIcon` se estira hasta 48.
 
 - **Piezas ya escritas que se pueden aprovechar:** el catálogo ya admite iconos sin PNG. Hay seis, y `StudioIcon` les dibuja el glifo que indica `fallbackIconFor`. Cuando exista su PNG o su SVG, cambian en toda la app a la vez.

@@ -484,12 +484,27 @@ class _InstrumentSoundFontSelectorModalState
         isDense: true,
         hintText: 'Buscar preset por nombre o número (#)...',
         hintStyle: TextStyle(color: tokens.textMuted, fontSize: 13),
-        prefixIcon: Icon(Icons.search, size: 18, color: tokens.textMuted),
+        // El campo impone 48x48 a este hueco; centrado, el icono sigue midiendo 18.
+        prefixIcon: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: StudioIcon(
+            StudioIconId.uiSearch,
+            size: 18,
+            color: tokens.textMuted,
+            tintCustomAsset: true,
+          ),
+        ),
         suffixIcon: _searchQuery.isNotEmpty
             ? IconButton(
                 key: const Key('sf2_preset_search_clear_btn'),
                 tooltip: 'Limpiar búsqueda',
-                icon: Icon(Icons.close, size: 18, color: tokens.textMuted),
+                icon: StudioIcon(
+                  StudioIconId.uiClose,
+                  size: 18,
+                  color: tokens.textMuted,
+                  tintCustomAsset: true,
+                ),
                 onPressed: _clearSearch,
               )
             : null,

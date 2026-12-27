@@ -24,9 +24,9 @@ Este caso de uso formaliza las historias de usuario **US-7.1 (Issue #176)** y **
 - **Actor Principal:** Músico / Ingeniero de Audio / Motor de Renderizado Flutter
 - **Precondiciones:**
   - `StudioThemeController` y `StudioThemeCatalogService` inicializados en la estación de trabajo.
-  - Carpeta `assets/icons/png/` declarada en `pubspec.yaml` con 38 de los 44 iconos presentes físicamente.
+  - Carpeta `assets/icons/png/` declarada en `pubspec.yaml` con 38 de los 48 iconos presentes físicamente.
 - **Postcondiciones:**
-  - `StudioIcon` consulta la caché estática en $O(1)$ antes de instanciar `Image.asset`, devolviendo `Icon(fallback)` inmediatamente para los 6 `StudioIconId` sin PNG (`module_piano_roll`, `module_score_editor`, `module_spectrogram`, `module_chord_analyzer`, `module_autotune`, `module_pedagogy`) sin disparar errores asíncronos en el pipeline de imágenes.
+  - `StudioIcon` consulta la caché estática en $O(1)$ antes de instanciar `Image.asset`, devolviendo `Icon(fallback)` inmediatamente para los 10 `StudioIconId` sin PNG (`module_piano_roll`, `module_score_editor`, `module_spectrogram`, `module_chord_analyzer`, `module_autotune`, `module_pedagogy`, `ui_close`, `ui_refresh`, `ui_error`, `ui_warning`) sin disparar errores asíncronos en el pipeline de imágenes.
   - `StudioThemeCatalogService` inicia por defecto en `studio_oled_monochrome` y `StudioThemeController.setTokens()` notifica cambios cuando cualquier propiedad del token difiere, incluso con igual `id`.
   - Todos los `CustomPainter` críticos aplican `canvas.clipRect(Offset.zero & size)`, validan `isFinite` y acotan radios/dimensiones a valores $\ge 0.0$.
   - Los modales `GuidedLessonsModal`, `ExerciseGeneratorModal`, `PracticeReportModal` y `DrumPadsTactileWidget` renderizan en viewports estrechos (`360x640`) con cero excepciones de `RenderFlex overflow`.

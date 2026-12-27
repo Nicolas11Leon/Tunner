@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:tunner/core/design_system/studio_design_system.dart';
@@ -14,6 +15,7 @@ import 'package:tunner/features/practice_recorder/presentation/practice_recordin
 import 'package:tunner/features/tuner/domain/i_pitch_detector_service.dart';
 import 'package:tunner/features/tuner_viewmodel.dart';
 
+import '../../helpers/icon_accessibility.dart';
 import 'mock_recorder_services.dart';
 
 class _StubPitchService extends IPitchDetectorService {
@@ -377,5 +379,73 @@ void main() {
         );
       },
     );
+
+    for (final palette in const [
+      TunnerThemePalette.obsidianStudio,
+      TunnerThemePalette.nordicFrost,
+    ]) {
+      testWidgets(
+        'playback error icons are readable, named and reachable by keyboard in ${palette.id} (#1530)',
+        (tester) async {
+          final semantics = tester.ensureSemantics();
+          final viewModel = _createViewModel(
+            playbackService: _ThrowingPlaybackService(),
+            initialRecording: PracticeRecordingEntity(
+              id: 'rec_missing_file',
+              filePath: '/missing/take.wav',
+              recordedAt: DateTime(2026, 12, 20, 11, 0),
+              duration: const Duration(seconds: 10),
+              songTitle: 'Toma Perdida',
+              bpm: 120,
+            ),
+          );
+          addTearDown(viewModel.dispose);
+          await tester.runAsync(() => viewModel.isInitialized);
+          viewModel.setPalette(palette);
+          await tester.pumpWidget(_buildPlayerHost(viewModel));
+          await tester.pump();
+          await tester.tap(find.byKey(const Key('play_pause_take_button')));
+          await tester.pump();
+          await loadRealIcons(tester);
+
+          final banner = find.byKey(const Key('playback_error_banner'));
+          final dismiss = find.byKey(
+            const Key('dismiss_playback_error_button'),
+          );
+          final icons = find.descendant(
+            of: banner,
+            matching: find.byType(StudioIcon),
+          );
+          expect(tester.widgetList<StudioIcon>(icons).map((icon) => icon.id), [
+            StudioIconId.uiError,
+            StudioIconId.uiClose,
+          ]);
+          for (final icon in [icons.first, icons.last]) {
+            expect(
+              await paintedIconContrast(tester, icon),
+              greaterThanOrEqualTo(minimumIconContrast),
+            );
+          }
+          expect(
+            tester.getSemantics(dismiss),
+            isSemantics(
+              tooltip: 'Cerrar aviso',
+              isButton: true,
+              isEnabled: true,
+              isFocusable: true,
+              hasTapAction: true,
+            ),
+          );
+          expect(unnamedImages(tester), isEmpty);
+
+          Focus.of(tester.element(icons.last)).requestFocus();
+          await tester.pump();
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.pump();
+          expect(banner, findsNothing);
+          semantics.dispose();
+        },
+      );
+    }
   });
 }
