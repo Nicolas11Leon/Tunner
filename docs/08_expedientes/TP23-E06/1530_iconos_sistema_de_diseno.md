@@ -5,7 +5,7 @@
 - **Issue:** [#1530](https://github.com/Nicolas11Leon/Tunner/issues/1530)
 - **Épica, fase y carril:** [TP23-E06 (#1506)](https://github.com/Nicolas11Leon/Tunner/issues/1506) · EST Fase 0 · Carril plataforma
 - **Tipo:** Fallo
-- **Estado:** Análisis
+- **Estado:** Pruebas
 - **PR:** pendiente de abrir
 - **ADR y casos de uso relacionados:** [ADR 0276](../../04_adrs/0276_design_tokens_and_studio_icon_migration.md) (obliga a usar `StudioIcon`), [ADR 0166](../../04_adrs/0166_pro_oled_monochrome_theme_workbench_and_icon_registry.md) y [ADR 0167](../../04_adrs/0167_asset_manifest_icon_cache_and_painter_clipping.md) (catálogo y resolución de iconos), [UC 175](../../02_use_cases/175_uc_studio_icon_manifest_and_painters_hardening.md). No hay ADR nuevo: se amplía el catálogo que ya decidió el ADR 0166, que recibe una enmienda.
 
@@ -87,21 +87,81 @@ flowchart TD
 
 ## 4. Implementación
 
-*Pendiente: se completa al terminar el código.*
+- **Qué se cambió y dónde:**
+  - `lib/core/design_system/domain/studio_icon_catalog.dart`: cuatro identificadores nuevos, `uiClose`, `uiRefresh`, `uiError` y `uiWarning`. Pasa de 44 a 48. Ninguno tiene PNG todavía.
+  - `lib/core/design_system/atoms/studio_icon.dart`: el glifo de cada uno de los cuatro, y las imágenes dejan de anunciarse a los lectores de pantalla.
+  - Los siete usos directos pasan a `StudioIcon` en `instrument_soundfont_selector_modal.dart` (2), `practice_recording_player_modal.dart` (2), `omr_review_dialog.dart` (1) y `practice_recorder_dock.dart` (2).
+  - `us_9_tokens_migration_test.dart`: el reproductor y el diálogo de revisión OMR ya no tienen usos directos, así que entran en la lista de archivos que deben seguir en cero. Los límites y las exclusiones no cambian.
+- **Qué fue distinto al plan, y por qué:**
+  - La lupa del buscador va dentro de un `Center`. Sin él, el campo de texto la estira de 18 a 48 píxeles.
+  - El aspa del reproductor tenía las puntas redondeadas y ahora las tiene rectas, como la del selector. Las dos usan el mismo icono.
+- **Constantes nuevas y su justificación:** 3 a 1 es el contraste mínimo de un icono según WCAG 2.2, criterio 1.4.11. La prueba lo mide en el 2 % de píxeles más marcados del icono: su borde suavizado siempre contrasta menos y daría un fallo falso.
+- **Cómo volver atrás si falla:** revertir el commit `765c7dbf`. No cambia datos guardados ni ajustes.
 
 ## 5. Pruebas
 
-*Pendiente: se completa con los resultados.*
+| Recuento de `Icons.*` | Antes (`bc5003dd`) | Después | Límite |
+|---|---|---|---|
+| Fuera del sistema de diseño | 156 | 149 | Menos de 150 |
+| Selector de SoundFont | 2 | 0 | 0 |
+| Reproductor de prácticas | 2 | 0 | 0, nuevo |
+| Diálogo de revisión OMR | 1 | 0 | 0, nuevo |
+| Panel de grabación | 4 | 2 | Sin límite propio |
+
+| Prueba | Antes del cambio | Después del cambio | Dónde está |
+|---|---|---|---|
+| Las dos comprobaciones de iconos | Fallan: 156 y 2 | Pasan: 149 y 0 | `test/core/design_system/us_9_tokens_migration_test.dart` |
+| Grupo de diseño completo | Fallan las dos anteriores | 106 pasan | `test/core/design_system/` |
+| `StudioIcon` no añade imágenes sin nombre | Falla | Pasa | `test/core/design_system/studio_icon_and_oled_theme_test.dart` |
+| Buscador de SoundFont: contraste, tamaño, nombre y teclado, en oscuro y claro | No existía | Pasa | `test/features/audio_synthesizer/ux_065_soundfont_modal_overflow_test.dart` |
+| Aviso de error del panel de grabación: contraste y reintentar con el teclado, en oscuro y claro | No existía | Pasa | `test/features/practice_recorder/ux_037_recorder_error_and_native_test.dart` |
+| Error del reproductor: contraste, nombre y cerrar con el teclado, en oscuro y claro | No existía | Pasa | `test/features/practice_recorder/ux_039_reactive_recording_player_test.dart` |
+| Aviso de la revisión OMR: contraste y texto que lo nombra, en oscuro y claro | No existía | Pasa | `test/features/universal_importer/ux_137_omr_review_dialog_test.dart` |
+
+Se comprobó que las pruebas detectan cada error, provocándolo a propósito:
+
+| Error provocado | Resultado |
+|---|---|
+| Las imágenes vuelven a anunciarse sin nombre | Fallan 3 |
+| `uiCloseConfirm` en el botón de limpiar | Fallan 2: contraste de 1,14 y 1,25 |
+| `uiCloseConfirm` en el reproductor | Fallan 2 |
+| Lupa sin centrar | Fallan 2: mide 48 en vez de 18 |
+| Botón de limpiar sin nombre | Fallan 2 |
+
+Puerta de calidad completa en local, sin tarjeta de sonido:
+
+| Comprobación | Resultado |
+|---|---|
+| Análisis, formato, tamaño de archivos y guiones de CI | Sin avisos |
+| Cobertura | 88,99 % (mínimo 70 %) |
+| Grupo 0, el de diseño | 903 pasan, 1 falla: una de tiempo |
+| Grupo 1 | 871 pasan, 1 falla: una de tiempo |
+| Grupo 2 | 918 pasan, 2 fallan: dos de tiempo |
+| Grupo 3 | 2254 pasan, 1 falla: la del registrador ([#1531](https://github.com/Nicolas11Leon/Tunner/issues/1531)), que ya falla en `qa` |
+
+Las cuatro de tiempo fallaron con los cuatro grupos a la vez en un solo ordenador: `us_5_3_media_vault_playback_and_persistence_test.dart`, `a2_us_1_7_heavy_compute_isolate_offload_test.dart`, `us_fs_02_fast_polyphonic_song_transcription_test.dart` y `chord_truth_corpus_test.dart`. Solas pasan dos de dos veces y no usan el código que cambia.
+
+- **Comprobado en la app:** no. El contraste se midió sobre los controles reales, pintados por la prueba con la fuente de iconos de la app.
+- **Comprobado al oído, si hay sonido:** no aplica.
+- **Lo que no se probó:** un lector de pantalla real. Las pruebas leen el árbol de accesibilidad que Flutter le entrega.
+
+### Lo que queda fuera
+
+- El recuento está en 149 y el límite admite 149. El próximo uso directo de `Icons.*` volverá a hacer fallar la comprobación, que es su función. Con los cuatro iconos nuevos, los avisos y los errores ya tienen alternativa.
+- El botón de descartar el aviso del panel de grabación sigue usando `uiCloseConfirm`, casi invisible a ese tamaño. Es del [#1272](https://github.com/Nicolas11Leon/Tunner/issues/1272).
+- Los textos y los colores del selector son del [#1347](https://github.com/Nicolas11Leon/Tunner/issues/1347). Este cambio solo toca dos iconos de su buscador.
 
 ## 6. Arreglos
 
-*Pendiente: se completa si aparece un fallo durante la revisión.*
+| Fecha | Fallo | Causa | Arreglo | Prueba que evita que vuelva |
+|---|---|---|---|---|
+| Sin fallos hasta ahora | | | | |
 
 ## 7. Cierre
 
-- [ ] Se cumplen todos los puntos de «Hecho cuando».
+- [x] Se cumplen todos los puntos de «Hecho cuando».
 - [ ] CI está en verde.
 - [ ] Una persona lo usó en la app.
-- [ ] Los textos nuevos están en español e inglés.
-- [ ] No queda ninguna pieza terminada sin conectar.
-- [ ] Los documentos relacionados están actualizados.
+- [x] Los textos nuevos están en español e inglés. No aplica: no hay textos de interfaz nuevos.
+- [x] No queda ninguna pieza terminada sin conectar.
+- [x] Los documentos relacionados están actualizados.
