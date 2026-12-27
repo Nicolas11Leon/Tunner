@@ -267,6 +267,10 @@ mixin _NativeEnginePcm on _NativeEngineBindings {
     return readCount;
   }
 
+  /// Pinta un bloque del grafo en el hilo que llama.
+  ///
+  /// Devuelve `-4`, sin tocar el grafo ni los búferes, si el dispositivo está en
+  /// marcha: su hilo ya pinta este grafo y el estado admite un solo hilo.
   int renderBlock({
     required Float32List leftOut,
     required Float32List rightOut,
@@ -311,6 +315,7 @@ mixin _NativeEnginePcm on _NativeEngineBindings {
     return rc;
   }
 
+  /// Variante intercalada de [renderBlock], con los mismos códigos de error.
   int renderBlockInterleaved({
     required Float32List stereoOut,
     Float32List? captureIn,
@@ -321,6 +326,9 @@ mixin _NativeEnginePcm on _NativeEngineBindings {
         stereoOut.length < frameCount * 2) {
       return -1;
     }
+    // La función nativa es la misma que usa el dispositivo, así que el rechazo
+    // solo puede hacerse aquí.
+    if (isDuplexRunning) return -4;
     final outPtr = _ensureScratchInterleavedOut(frameCount * 2);
     Pointer<Float> capPtr = nullptr;
     if (captureIn != null && captureIn.length >= frameCount * 2) {

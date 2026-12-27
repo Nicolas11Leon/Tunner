@@ -473,6 +473,11 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_render_block_planar(
     if (engine == NULL || out_left == NULL || out_right == NULL || frame_count == 0u) {
         return -1;
     }
+    /* El hilo del dispositivo ya pinta este grafo: dos hilos a la vez corrompen
+     * filtros, rampas y limitador. Mismo codigo que la exportacion offline. */
+    if (tunner_engine_is_running(engine)) {
+        return -4;
+    }
     _tunner_render_internal(
         engine,
         NULL,

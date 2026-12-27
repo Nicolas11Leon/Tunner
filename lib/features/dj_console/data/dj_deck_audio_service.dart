@@ -89,7 +89,10 @@ class DjDeckAudioService
     final resolvedEngine =
         audioEngine ??
         (resolvedGraph != null
-            ? NativeStudioAudioEngine(nativeEngine: resolvedGraph)
+            ? NativeStudioAudioEngine(
+                nativeEngine: resolvedGraph,
+                autoStartDuplex: allowDuplexHardware,
+              )
             : StudioAudioEngine());
     return DjDeckAudioService._(
       audioEngine: resolvedEngine,

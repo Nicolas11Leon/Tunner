@@ -133,6 +133,26 @@ void main() {
     );
 
     test(
+      'DjDeckAudioService opens the output device only with permission',
+      () async {
+        for (final allowed in [false, true]) {
+          final graph = _DeviceSpyGraph();
+          addTearDown(graph.dispose);
+          final service = DjDeckAudioService(
+            graphEngine: graph,
+            allowDuplexHardware: allowed,
+          );
+          addTearDown(service.dispose);
+
+          await service.playDeck('A');
+          await service.playDeck('B');
+
+          expect(graph.deviceStarts, allowed ? 1 : 0, reason: '$allowed');
+        }
+      },
+    );
+
+    test(
       'DjDeckAudioService runs exclusively through graphEngine and does NOT trigger dual playback on fallback channel when graphEngine is active',
       () async {
         final mockEngine = SpyMemoryStudioAudioEngine();
@@ -285,6 +305,20 @@ class SpyMemoryStudioAudioEngine extends MemoryStudioAudioEngine {
     final normalized = channelId.trim().toLowerCase();
     if (normalized.contains('a')) return channelA;
     return channelB;
+  }
+}
+
+/// Grafo nativo real que cuenta las aperturas del dispositivo sin abrirlo.
+class _DeviceSpyGraph extends NativeAudioEngineFfi {
+  int deviceStarts = 0;
+
+  @override
+  bool get isDuplexRunning => deviceStarts > 0;
+
+  @override
+  int startPlayback() {
+    deviceStarts++;
+    return 0;
   }
 }
 

@@ -387,6 +387,7 @@ TUNNER_ENGINE_EXPORT void tunner_engine_render_block(
 
 /**
  * Variante planar de tunner_engine_render_block para invocacion directa desde pruebas y buffers separados.
+ * @return 0 si pinta, -1 si un argumento no es valido, -4 si el dispositivo ya pinta este grafo.
  */
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_render_block_planar(
     TunnerAudioEngine* engine,
