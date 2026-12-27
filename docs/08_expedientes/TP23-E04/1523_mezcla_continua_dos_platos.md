@@ -6,7 +6,7 @@
 - **Épica, fase y carril:** [TP23-E04 (#1504)](https://github.com/Nicolas11Leon/Tunner/issues/1504) · EST Fase 0 · Carril DJ
 - **Tipo:** Fallo
 - **Estado:** Pruebas
-- **PR:** pendiente de abrir
+- **PR:** [#1634](https://github.com/Nicolas11Leon/Tunner/pull/1634)
 - **ADR y casos de uso relacionados:** [ADR 0237](../../04_adrs/0237_native_miniaudio_pull_graph_engine.md) (motor nativo y grafo determinista), [ADR 0241](../../04_adrs/0241_audio_graph_effects_and_dj_dsp.md) (efectos de los platos), [UC 150](../../02_use_cases/150_uc_dj_deck_dsp_chain_stems_filter_and_delay.md). No hay ADR nuevo: el cambio hace cumplir lo que ya decide el ADR 0237.
 
 ---
