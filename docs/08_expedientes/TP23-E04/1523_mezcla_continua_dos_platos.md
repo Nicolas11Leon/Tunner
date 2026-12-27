@@ -5,7 +5,7 @@
 - **Issue:** [#1523](https://github.com/Nicolas11Leon/Tunner/issues/1523)
 - **Épica, fase y carril:** [TP23-E04 (#1504)](https://github.com/Nicolas11Leon/Tunner/issues/1504) · EST Fase 0 · Carril DJ
 - **Tipo:** Fallo
-- **Estado:** Análisis
+- **Estado:** Pruebas
 - **PR:** pendiente de abrir
 - **ADR y casos de uso relacionados:** [ADR 0237](../../04_adrs/0237_native_miniaudio_pull_graph_engine.md) (motor nativo y grafo determinista), [ADR 0241](../../04_adrs/0241_audio_graph_effects_and_dj_dsp.md) (efectos de los platos), [UC 150](../../02_use_cases/150_uc_dj_deck_dsp_chain_stems_filter_and_delay.md). No hay ADR nuevo: el cambio hace cumplir lo que ya decide el ADR 0237.
 
@@ -133,21 +133,61 @@ flowchart TD
 
 ## 4. Implementación
 
-*Pendiente: se completa al terminar el código.*
+- **Qué se cambió y dónde:**
+  - `lib/features/dj_console/data/dj_deck_audio_service.dart`: el motor que el servicio crea por su cuenta recibe `autoStartDuplex: allowDuplexHardware`. Sin permiso, el dispositivo queda cerrado.
+  - `native/engine/tunner_audio_engine_clips.c`: `tunner_engine_render_block_planar` devuelve `-4`, sin tocar el grafo, si el dispositivo está en marcha. El código queda descrito en `tunner_audio_engine.h`.
+  - `lib/features/audio_synthesizer/data/native_audio_engine_pcm.dart`: `renderBlockInterleaved` rechaza el mismo caso en Dart, porque su función nativa es la que usa el dispositivo.
+  - `test/features/dj_console/dj_continuous_mix_e2e_test.dart`: comprueba en cada bloque que nadie más ha pintado el grafo y, si falla, imprime los doce últimos bloques con posición, picos, limitador, tiempo y pérdidas. El umbral de silencio y la duración no cambian.
+- **Qué fue distinto al plan, y por qué:** el rechazo se añadió también a la variante intercalada. No estaba previsto, pero llama a otra función nativa y habría quedado un camino abierto.
+- **Constantes nuevas y su justificación:**
+  - `-4` no es nuevo: es el código que ya da la exportación sin conexión en el mismo caso.
+  - `1e-6` es la diferencia admitida entre la mezcla y la suma de los dos platos. Son ocho veces la resolución de un número de 32 bits cercano a 1 (1,2e-7), margen para las sumas del grafo.
+  - Las pasadas de 8 s dan cuatro vueltas al bucle de cada plato, de unos 2 s.
+- **Cómo volver atrás si falla:** revertir el commit `d80c03ff`. No cambia datos guardados ni ajustes.
 
 ## 5. Pruebas
 
-*Pendiente: se completa con los resultados.*
+| Prueba | Antes del cambio | Después del cambio | Dónde está |
+|---|---|---|---|
+| Mezcla continua de dos platos, 120 s de audio | Falla 34 de 149 veces en CI y 9 de 72 en local con cuatro procesos | Pasa 20 de 20 en local con cuatro procesos | `test/features/dj_console/dj_continuous_mix_e2e_test.dart` |
+| Plato A, plato B y mezcla: cuatro pasadas idénticas, y mezcla igual a la suma | Falla siempre: el dispositivo está abierto. Sin esa comprobación, difiere en el bloque 13 | Pasa | El mismo archivo |
+| El servicio de platos solo abre el dispositivo con permiso | Falla: lo abre una vez sin permiso | Pasa: cero sin permiso, una con permiso | `test/features/dj_console/dj_deck_audio_service_test.dart` |
+| El motor rechaza un segundo hilo | Falla: pinta y devuelve 0 | Pasa: devuelve -4 | `test/features/audio_synthesizer/native_audio_engine_pcm_boundary_test.dart` |
+| ThreadSanitizer sobre el mismo grafo | 192 avisos con el dispositivo abierto | 0 avisos con el dispositivo cerrado | Programa en C, no se guarda en el repositorio |
+| Reglas de tiempo real del motor (`check_realtime.sh` y `check_realtime_binaural.sh`) | No se ejecutó | Pasan | `native/engine/tests/` |
+
+La prueba de la mezcla fallaba al azar. Las dos nuevas de los platos y del motor fallan siempre que vuelve el error, así que una sola ejecución de CI ya lo detecta.
+
+Se comprobó quitando cada parte por separado: sin el cambio del servicio fallan la mezcla, los platos aislados y la prueba del permiso; sin el rechazo del motor falla la prueba del segundo hilo.
+
+Puerta de calidad completa en local, sin tarjeta de sonido:
+
+| Comprobación | Resultado |
+|---|---|
+| Análisis, formato, tamaño de archivos y guiones de CI | Sin avisos |
+| Cobertura | 88,97 % (mínimo 70 %) |
+| Grupo 1, el de los platos | 872 pasan, 0 fallan |
+| Grupo 0 | 897 pasan, 3 fallan: las dos de iconos ([#1530](https://github.com/Nicolas11Leon/Tunner/issues/1530)), que ya fallan en `qa`, y una de tiempo |
+| Grupo 2 | 918 pasan, 1 falla: una de tiempo |
+| Grupo 3 | 2253 pasan, 1 falla: la del registrador ([#1531](https://github.com/Nicolas11Leon/Tunner/issues/1531)), que ya falla en `qa` |
+
+Las dos de tiempo son `us_5_3_media_vault_playback_and_persistence_test.dart`, que espera 250 ms fijos, y `us_fs_02_fast_polyphonic_song_transcription_test.dart`, que exige menos de 800 ms. Fallaron con los cuatro grupos a la vez en un solo ordenador. Solas pasan tres de tres veces y no usan el código que cambia.
+
+- **Comprobado en la app:** no. La app entrega su propio motor al servicio de platos y no pasa por el camino que cambia.
+- **Comprobado al oído, si hay sonido:** no aplica: el cambio no altera lo que suena.
+- **Lo que no se probó:** una tarjeta de sonido real; las ejecuciones locales usan el dispositivo nulo, como CI. Android, macOS y Windows tampoco.
 
 ## 6. Arreglos
 
-*Pendiente: se completa si aparece un fallo durante la revisión.*
+| Fecha | Fallo | Causa | Arreglo | Prueba que evita que vuelva |
+|---|---|---|---|---|
+| Sin fallos hasta ahora | | | | |
 
 ## 7. Cierre
 
 - [ ] Se cumplen todos los puntos de «Hecho cuando».
 - [ ] CI está en verde.
 - [ ] Una persona lo usó en la app.
-- [ ] Los textos nuevos están en español e inglés.
-- [ ] No queda ninguna pieza terminada sin conectar.
-- [ ] Los documentos relacionados están actualizados.
+- [x] Los textos nuevos están en español e inglés. No aplica: no hay textos de interfaz nuevos.
+- [x] No queda ninguna pieza terminada sin conectar.
+- [x] Los documentos relacionados están actualizados.
