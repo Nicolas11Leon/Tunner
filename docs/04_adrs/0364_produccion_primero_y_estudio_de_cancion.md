@@ -1,6 +1,6 @@
 # ADR-0364: Producción musical primero, con el Estudio de canción como centro
 
-- **Estado:** Propuesto
+- **Estado:** Aprobado
 - **Fecha:** 2026-12-27
 - **Decisor:** Nicolás León
 - **Auditoría de base:** [DOC-AUDIT-2026-004](../05_audits/2026-12-27_auditoria_integral_app_mcp_y_flujo.md)

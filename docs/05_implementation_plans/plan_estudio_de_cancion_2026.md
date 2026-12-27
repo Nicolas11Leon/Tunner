@@ -5,7 +5,7 @@
 - **ID del Plan:** `PLAN-GLOBAL-ESTUDIO-2026-001`
 - **Título de la Implementación:** `Estudio de canción, producción de primer nivel e IA por MCP`
 - **Fase del Proyecto:** `Global, fases 0 a 5 de este plan`
-- **Estado:** `Propuesto`
+- **Estado:** `Aprobado`
 - **Fecha:** `2026-12-27`
 - **ADR Relacionado:** [ADR-0364](../04_adrs/0364_produccion_primero_y_estudio_de_cancion.md)
 - **Documento Funcional Base:** [Auditoría DOC-AUDIT-2026-004](../05_audits/2026-12-27_auditoria_integral_app_mcp_y_flujo.md) y [UC-873](../02_use_cases/873_uc_producir_cancion_con_instrumentos_virtuales.md)

@@ -7,7 +7,7 @@
 - **Fase Asociada:** `Fase 2 del plan PLAN-GLOBAL-ESTUDIO-2026-001`
 - **Actor Principal:** `Músico o productor`
 - **Actores Secundarios:** `Motor de audio, sistema de archivos y, desde la fase 4, asistente de IA`
-- **Estado:** `Review`
+- **Estado:** `Approved`
 - **Decisión relacionada:** [ADR-0364](../04_adrs/0364_produccion_primero_y_estudio_de_cancion.md)
 
 ---
