@@ -6,7 +6,7 @@
 - **Épica, fase y carril:** [TP23-E06 (#1506)](https://github.com/Nicolas11Leon/Tunner/issues/1506) · EST Fase 0 · Carril plataforma
 - **Tipo:** Fallo
 - **Estado:** Pruebas
-- **PR:** pendiente de abrir
+- **PR:** [#1635](https://github.com/Nicolas11Leon/Tunner/pull/1635)
 - **ADR y casos de uso relacionados:** [ADR 0276](../../04_adrs/0276_design_tokens_and_studio_icon_migration.md) (obliga a usar `StudioIcon`), [ADR 0166](../../04_adrs/0166_pro_oled_monochrome_theme_workbench_and_icon_registry.md) y [ADR 0167](../../04_adrs/0167_asset_manifest_icon_cache_and_painter_clipping.md) (catálogo y resolución de iconos), [UC 175](../../02_use_cases/175_uc_studio_icon_manifest_and_painters_hardening.md). No hay ADR nuevo: se amplía el catálogo que ya decidió el ADR 0166, que recibe una enmienda.
 
 ---
@@ -140,6 +140,10 @@ Puerta de calidad completa en local, sin tarjeta de sonido:
 | Grupo 3 | 2254 pasan, 1 falla: la del registrador ([#1531](https://github.com/Nicolas11Leon/Tunner/issues/1531)), que ya falla en `qa` |
 
 Las cuatro de tiempo fallaron con los cuatro grupos a la vez en un solo ordenador: `us_5_3_media_vault_playback_and_persistence_test.dart`, `a2_us_1_7_heavy_compute_isolate_offload_test.dart`, `us_fs_02_fast_polyphonic_song_transcription_test.dart` y `chord_truth_corpus_test.dart`. Solas pasan dos de dos veces y no usan el código que cambia.
+
+En la CI del [PR #1635](https://github.com/Nicolas11Leon/Tunner/pull/1635), el grupo de diseño, `Test Shard (0/4)`, pasa: [892 pruebas, 0 fallos](https://github.com/Nicolas11Leon/Tunner/actions/runs/52182069589/job/161363025572).
+
+Con los arreglos de los PR [#1634](https://github.com/Nicolas11Leon/Tunner/pull/1634), [#1635](https://github.com/Nicolas11Leon/Tunner/pull/1635), [#1636](https://github.com/Nicolas11Leon/Tunner/pull/1636) y [#1637](https://github.com/Nicolas11Leon/Tunner/pull/1637) juntos, la puerta completa pasa en local: los cuatro grupos suman 4957 pruebas sin fallos, la cobertura es del 89,00 % y pasan los cuatro archivos de integración.
 
 - **Comprobado en la app:** no. El contraste se midió sobre los controles reales, pintados por la prueba con la fuente de iconos de la app.
 - **Comprobado al oído, si hay sonido:** no aplica.
