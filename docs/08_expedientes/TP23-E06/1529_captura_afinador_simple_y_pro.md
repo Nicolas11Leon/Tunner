@@ -5,7 +5,7 @@
 - **Issue:** [#1529](https://github.com/Nicolas11Leon/Tunner/issues/1529)
 - **Épica, fase y carril:** [TP23-E06 (#1506)](https://github.com/Nicolas11Leon/Tunner/issues/1506) · EST Fase 0 · Carril plataforma
 - **Tipo:** Fallo
-- **Estado:** Análisis
+- **Estado:** Pruebas
 - **PR:** pendiente de abrir
 - **ADR y casos de uso relacionados:** [ADR 0363](../../04_adrs/0363_universal_simple_pro_progressive_disclosure.md) (la app arranca en Simple), [UC 22](../../02_use_cases/22_uc_dual_experience_mode.md), [UC 100](../../02_use_cases/100_uc_universal_simple_pro_and_zero_silent_failures.md) y la [especificación QA-03](../../03_technical_specifications/qa_03_linux_studio_integration.md). No hay ADR nuevo: cambia una prueba, no la app.
 
@@ -83,21 +83,59 @@ sequenceDiagram
 
 ## 4. Implementación
 
-*Pendiente: se completa al terminar el código.*
+- **Qué se cambió y dónde:**
+  - `integration_test/studio_workflows_integration_test.dart`: la prueba del afinador se divide en dos, una por modo, con los mismos pasos en una función común. El micrófono de prueba anota cada orden de arrancar y de parar que recibe.
+  - `docs/03_technical_specifications/qa_03_linux_studio_integration.md`: el requisito REQ-02 pide un escenario por modo y aclara que la entrada es una onda calculada.
+- **Qué fue distinto al plan, y por qué:**
+  - En Pro hay dos botones de escucha: el de la barra superior y el del espacio de práctica, que usa la misma clave que el de Simple. Buscar «cualquiera de los dos» habría pulsado un botón distinto en cada modo sin que se notara. La prueba de Pro usa el de la barra.
+  - Simple muestra la desviación con dos decimales y Pro con uno. La prueba de Simple comprueba la nota, la frecuencia y el estado «AFINADO», sin fijar los decimales.
+- **Constantes nuevas y su justificación:** no hay. La onda, su duración y el plazo de cinco segundos ya estaban.
+- **Cómo volver atrás si falla:** revertir el commit `74ea5da8`. No cambia la app.
 
 ## 5. Pruebas
 
-*Pendiente: se completa con los resultados.*
+| Prueba | Antes del cambio | Después del cambio | Dónde está |
+|---|---|---|---|
+| El afinador escucha, muestra La4 y para en el modo inicial | No existía | Pasa | `integration_test/studio_workflows_integration_test.dart` |
+| El afinador escucha, muestra La4 y para en Pro | Falla siempre: busca el botón de Pro en Simple. Reproducido en local | Pasa | El mismo archivo |
+
+Se comprobó que las pruebas detectan cada error, provocándolo a propósito en la app:
+
+| Error provocado | Modo inicial | Pro |
+|---|---|---|
+| El botón de escucha de Simple no hace nada | Falla: no se inicia la captura | Pasa |
+| El botón de escucha de Pro no hace nada | Pasa | Falla: no se inicia la captura |
+| El detector no arranca el motor de captura | Falla: la orden no llega al motor | Falla: la orden no llega al motor |
+| El detector no para el motor de captura | Falla: el motor no se para | Falla: el motor no se para |
+| El botón de modo no cambia a Pro | Pasa | Falla: sigue en Simple |
+| La app arranca en Pro | Falla: el modo inicial no es Simple | Falla: no encuentra el botón que cambia a Pro |
+
+Los cuatro archivos de integración de Linux, con las órdenes de CI:
+
+| Archivo | Resultado en local |
+|---|---|
+| `app_boot_integration_test.dart` | 1 pasa |
+| `mcp_dispatcher_roundtrip_integration_test.dart` | 1 pasa |
+| `musicxml_midi_roundtrip_integration_test.dart` | 1 pasa |
+| `studio_workflows_integration_test.dart` | 4 pasan: platos de DJ, afinador en el modo inicial, afinador en Pro y partituras |
+
+Análisis, formato, tamaño de archivos y guiones de CI: sin avisos. El cambio no toca `lib/` ni `test/`, así que no altera los cuatro grupos de pruebas ni la cobertura.
+
+- **Comprobado en la app:** no por una persona. La prueba usa la pantalla real del afinador en la app de escritorio, con una pantalla virtual.
+- **Comprobado al oído, si hay sonido:** no aplica.
+- **Lo que no se probó:** un micrófono físico. La entrada es una onda calculada de 440 Hz.
 
 ## 6. Arreglos
 
-*Pendiente: se completa si aparece un fallo durante la revisión.*
+| Fecha | Fallo | Causa | Arreglo | Prueba que evita que vuelva |
+|---|---|---|---|---|
+| Sin fallos hasta ahora | | | | |
 
 ## 7. Cierre
 
-- [ ] Se cumplen todos los puntos de «Hecho cuando».
+- [ ] Se cumplen todos los puntos de «Hecho cuando». Falta la ejecución en CI.
 - [ ] CI está en verde.
 - [ ] Una persona lo usó en la app.
-- [ ] Los textos nuevos están en español e inglés.
-- [ ] No queda ninguna pieza terminada sin conectar.
-- [ ] Los documentos relacionados están actualizados.
+- [x] Los textos nuevos están en español e inglés. No aplica: no hay textos de interfaz nuevos.
+- [x] No queda ninguna pieza terminada sin conectar.
+- [x] Los documentos relacionados están actualizados.
