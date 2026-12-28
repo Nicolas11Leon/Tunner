@@ -268,15 +268,19 @@ Future<void> _captureConcertA(
   expect(input.calls, ['start'], reason: 'El botón llega al motor de captura');
   expectNoReading('Sin sonido no hay lectura');
 
-  input.emitConcertA();
-  await _pumpUntil(
-    tester,
-    () => reading.every(visible),
-    'lectura de La4 a 440.0 Hz',
-  );
+  // La nota sigue sonando hasta que se lee, como con un micrófono. El detector
+  // descarta los bloques que esperan más de 45 ms, así que uno solo no basta.
+  await _pumpUntil(tester, () {
+    input.emitConcertA();
+    return reading.every(visible);
+  }, 'lectura de La4 a 440.0 Hz');
 
   await _tap(tester, microphone);
-  await _pumpUntil(tester, () => !model.isRecording, 'captura detenida');
+  await _pumpUntil(
+    tester,
+    () => !model.isRecording && visible(idle),
+    'captura detenida y lectura borrada',
+  );
   expect(input.calls, ['start', 'stop'], reason: 'El motor de captura se para');
   expect(model.frequency, 0);
   expectNoReading('La lectura desaparece al parar');
@@ -317,6 +321,7 @@ class _ManualPcmInput implements IStudioAudioInputEngine {
 
   /// Órdenes que han llegado al motor de captura.
   final calls = <String>[];
+  int _emittedSamples = 0;
 
   @override
   bool isCapturing = false;
@@ -358,21 +363,24 @@ class _ManualPcmInput implements IStudioAudioInputEngine {
     isCapturing = false;
   }
 
+  /// Entrega el siguiente tramo de un La4 continuo.
   void emitConcertA() {
-    // 8192 muestras cubren la ventana de análisis y varios saltos del detector.
-    const sampleCount = 8192;
+    // Unos 46 ms de sonido por cada espera de 25 ms de la prueba.
+    const sampleCount = 2048;
     const frequencyHz = 440.0;
     const amplitude = 0.5;
     final bytes = Uint8List(sampleCount * 2);
     final data = ByteData.sublistView(bytes);
     for (var i = 0; i < sampleCount; i++) {
-      final phase = 2 * math.pi * frequencyHz * i / effectiveSampleRate;
+      final time = (_emittedSamples + i) / effectiveSampleRate;
+      final phase = 2 * math.pi * frequencyHz * time;
       data.setInt16(
         i * 2,
         (amplitude * math.sin(phase) * 32767).round(),
         Endian.little,
       );
     }
+    _emittedSamples += sampleCount;
     _frames.add(
       AudioPcmFrame.fromPcm16Bytes(
         bytes: bytes,
