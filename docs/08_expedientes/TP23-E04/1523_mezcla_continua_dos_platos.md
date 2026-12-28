@@ -180,6 +180,11 @@ Ejecuciones repetidas del grupo de los platos, `Test Shard (2/4)`, en la CI del 
 | [1](https://github.com/Nicolas11Leon/Tunner/actions/runs/52180750204/job/161358929371) | 907 pasan, 0 fallan | Pasan |
 | [2](https://github.com/Nicolas11Leon/Tunner/actions/runs/52180750204/job/161361429738) | 907 pasan, 0 fallan | Pasan |
 | [3](https://github.com/Nicolas11Leon/Tunner/actions/runs/52180750204/job/161363592437) | 907 pasan, 0 fallan | Pasan |
+| [4](https://github.com/Nicolas11Leon/Tunner/actions/runs/52205922141/job/161439729390) | 906 pasan, 1 falla: la de acordes, `chord_truth_corpus_test.dart` | Pasan |
+
+La prueba de acordes ya fallaba de vez en cuando: 4 de las 427 ejecuciones completas de CI del 1 al 21 de diciembre de 2026. Entrega el acorde una sola vez, y el detector de altura descarta los bloques de sonido que esperan más de 45 ms. Con ocho arranques en frío a la vez falla 14 de 28 veces, siempre con 4 o 5 de sus 6 bloques descartados. No usa el código que cambia y no se corrige aquí.
+
+Con los arreglos de los PR [#1634](https://github.com/Nicolas11Leon/Tunner/pull/1634), [#1635](https://github.com/Nicolas11Leon/Tunner/pull/1635), [#1636](https://github.com/Nicolas11Leon/Tunner/pull/1636) y [#1637](https://github.com/Nicolas11Leon/Tunner/pull/1637) juntos, la puerta completa pasa en local: los cuatro grupos suman 4957 pruebas sin fallos, la cobertura es del 89,00 % y pasan los cuatro archivos de integración.
 
 - **Comprobado en la app:** no. La app entrega su propio motor al servicio de platos y no pasa por el camino que cambia.
 - **Comprobado al oído, si hay sonido:** no aplica: el cambio no altera lo que suena.
