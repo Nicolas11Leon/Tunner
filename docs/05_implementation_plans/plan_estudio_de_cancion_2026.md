@@ -36,7 +36,7 @@ timeline
 
 **Incluido:**
 
-- Los 87 issues nuevos de este plan y los 213 ya abiertos de los backlogs [#1269](https://github.com/Nicolas11Leon/Tunner/issues/1269) y [#1500](https://github.com/Nicolas11Leon/Tunner/issues/1500) y de la línea DSP.
+- Los 90 issues nuevos de este plan y los 213 ya abiertos de los backlogs [#1269](https://github.com/Nicolas11Leon/Tunner/issues/1269) y [#1500](https://github.com/Nicolas11Leon/Tunner/issues/1500) y de la línea DSP.
 - El flujo de trabajo: protección de `qa`, CI y documentación de cada etapa.
 
 **Excluido:**
@@ -551,11 +551,11 @@ flowchart TB
 |---|---|
 | Producción | Las tomas y los proyectos no se pierden, la exportación no inventa pistas, y el cabezal y los medidores dicen la verdad |
 | Notación | Desaparecen las melodías inventadas y los avisos de éxito falsos |
-| DJ | Los controles de pistas separadas actúan sobre el sonido y la grabación avisa si falla |
+| DJ | El tempo, los efectos y las pistas separadas de los platos actúan sobre el sonido, y la grabación avisa si falla |
 | Práctica y aprendizaje | El afinador oye cualquier instrumento, y ninguna herramienta muestra valores sin señal |
 | Plataforma | `qa` en verde y protegida, documentación comprobada en CI, arranque sin depender del audio y una sola carpeta para los archivos |
 
-**Issues nuevos (19):**
+**Issues nuevos (22):**
 
 | Issue | GitHub | Carril | Prioridad | Título |
 |---|---|---|---|---|
@@ -563,6 +563,7 @@ flowchart TB
 | [EST-014](backlog_estudio_de_cancion_2026.md#est-014) | [#1559](https://github.com/Nicolas11Leon/Tunner/issues/1559) | Producción | P0 | Dejar de inventar pistas al exportar |
 | [EST-015](backlog_estudio_de_cancion_2026.md#est-015) | [#1560](https://github.com/Nicolas11Leon/Tunner/issues/1560) | Producción | P1 | Mostrar el nivel real en el medidor maestro |
 | [EST-016](backlog_estudio_de_cancion_2026.md#est-016) | [#1561](https://github.com/Nicolas11Leon/Tunner/issues/1561) | Producción | P1 | Mostrar nota e instrumento reales en el rack |
+| [EST-088](backlog_estudio_de_cancion_2026.md#est-088) | [#1638](https://github.com/Nicolas11Leon/Tunner/issues/1638) | DJ | P1 | Que el tempo y los efectos se oigan en los platos DJ |
 | [EST-010](backlog_estudio_de_cancion_2026.md#est-010) | [#1555](https://github.com/Nicolas11Leon/Tunner/issues/1555) | Práctica y aprendizaje | P0 | Que el afinador escuche cualquier instrumento desde el primer uso |
 | [EST-001](backlog_estudio_de_cancion_2026.md#est-001) | [#1546](https://github.com/Nicolas11Leon/Tunner/issues/1546) | Plataforma | P0 | Ejecutar la calidad estática aunque falle un grupo de pruebas |
 | [EST-002](backlog_estudio_de_cancion_2026.md#est-002) | [#1547](https://github.com/Nicolas11Leon/Tunner/issues/1547) | Plataforma | P0 | Dejar de cancelar las verificaciones de `qa` |
@@ -577,7 +578,9 @@ flowchart TB
 | [EST-009](backlog_estudio_de_cancion_2026.md#est-009) | [#1554](https://github.com/Nicolas11Leon/Tunner/issues/1554) | Plataforma | P1 | Verificar en la app y cerrar los 11 issues ya fusionados |
 | [EST-017](backlog_estudio_de_cancion_2026.md#est-017) | [#1562](https://github.com/Nicolas11Leon/Tunner/issues/1562) | Plataforma | P1 | Dejar de ocultar errores |
 | [EST-018](backlog_estudio_de_cancion_2026.md#est-018) | [#1563](https://github.com/Nicolas11Leon/Tunner/issues/1563) | Plataforma | P1 | Recorrer en la app los módulos que la auditoría no probó |
+| [EST-089](backlog_estudio_de_cancion_2026.md#est-089) | [#1639](https://github.com/Nicolas11Leon/Tunner/issues/1639) | Plataforma | P1 | Que la prueba de acordes no falle cuando CI va cargada |
 | [EST-019](backlog_estudio_de_cancion_2026.md#est-019) | [#1564](https://github.com/Nicolas11Leon/Tunner/issues/1564) | Plataforma | P2 | Mostrar la versión instalada |
+| [EST-090](backlog_estudio_de_cancion_2026.md#est-090) | [#1640](https://github.com/Nicolas11Leon/Tunner/issues/1640) | Plataforma | P2 | Dar el registrador de la sesión al resto de servicios |
 
 **Issues ya abiertos (33):** 17 en Producción, 3 en Notación, 3 en DJ, 6 en Práctica y aprendizaje, 4 en Plataforma. Están listados en el [backlog](backlog_estudio_de_cancion_2026.md#fase-0).
 
@@ -810,7 +813,7 @@ En esta fase los cinco carriles comparten el mismo resultado: todos sus módulos
 
 Orden propuesto para arrancar la fase 0:
 
-1. **Volver a verde:** [#1530](https://github.com/Nicolas11Leon/Tunner/issues/1530) (iconos), [#1531](https://github.com/Nicolas11Leon/Tunner/issues/1531) (registrador), [#1529](https://github.com/Nicolas11Leon/Tunner/issues/1529) (captura del afinador) y [#1523](https://github.com/Nicolas11Leon/Tunner/issues/1523) (mezcla continua de DJ).
+1. **Volver a verde:** [#1530](https://github.com/Nicolas11Leon/Tunner/issues/1530) (iconos), [#1531](https://github.com/Nicolas11Leon/Tunner/issues/1531) (registrador), [#1529](https://github.com/Nicolas11Leon/Tunner/issues/1529) (captura del afinador) y [#1523](https://github.com/Nicolas11Leon/Tunner/issues/1523) (mezcla continua de DJ). Después, [EST-089](backlog_estudio_de_cancion_2026.md#est-089) (prueba de acordes), que aún falla de vez en cuando.
 2. **Que CI lo muestre todo:** [EST-001](backlog_estudio_de_cancion_2026.md#est-001) y [EST-002](backlog_estudio_de_cancion_2026.md#est-002).
 3. **Que se compruebe la documentación y el uso en la app:** [EST-006](backlog_estudio_de_cancion_2026.md#est-006), [EST-003](backlog_estudio_de_cancion_2026.md#est-003) y [EST-004](backlog_estudio_de_cancion_2026.md#est-004).
 4. **Cerrar la puerta:** [EST-005](backlog_estudio_de_cancion_2026.md#est-005).

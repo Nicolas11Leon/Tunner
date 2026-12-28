@@ -6,7 +6,7 @@
 - **Título Oficial:** `Backlog conciliado del Estudio de canción`
 - **Estado:** `Approved`
 - **Fecha de Creación:** `2026-12-27`
-- **Última Modificación:** `2026-12-27`
+- **Última Modificación:** `2026-12-28`
 - **Fase Asociada:** `Global`
 - **Revisor Principal:** `Nicolás León`
 - **Issue maestro:** [#1535](https://github.com/Nicolas11Leon/Tunner/issues/1535)
@@ -17,14 +17,14 @@
 
 ## 1. Resumen
 
-Este backlog une en un solo orden los 253 issues que ya estaban abiertos y 87 nuevos.
+Este backlog une en un solo orden los 253 issues que ya estaban abiertos y 90 nuevos.
 
 | Grupo | Cantidad | Qué se hace |
 |---|---:|---|
 | Historias y fallos ya abiertos | 202 | Se conservan y reciben fase y carril |
 | Issues con su PR ya fusionado en `qa` | 11 | Se comprueban en la app y se cierran |
 | Épicas y backlogs ya abiertos | 40 | Se conservan como contenedores |
-| **Issues nuevos** | **87** | Cubren lo que ningún backlog recogía |
+| **Issues nuevos** | **90** | Cubren lo que ningún backlog recogía |
 | **Épicas nuevas** | **10** | Agrupan los issues nuevos |
 
 Los issues nuevos cubren el flujo de trabajo, la teoría musical, el Estudio de canción, la producción avanzada y la composición con IA. No repiten los backlogs [#1269](https://github.com/Nicolas11Leon/Tunner/issues/1269) (interfaz) y [#1500](https://github.com/Nicolas11Leon/Tunner/issues/1500) (producción): los citan cuando se apoyan en ellos.
@@ -46,10 +46,10 @@ Cada celda suma los issues ya abiertos y los nuevos. No incluye los 11 que solo 
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Producción | 21 | 14 | 37 | 28 | 5 | 1 | 106 |
 | Notación | 3 | 13 | 14 | 9 | 3 | 0 | 42 |
-| DJ | 3 | 4 | 3 | 4 | 1 | 0 | 15 |
+| DJ | 4 | 4 | 3 | 4 | 1 | 0 | 16 |
 | Práctica y aprendizaje | 7 | 14 | 20 | 11 | 1 | 0 | 53 |
-| Plataforma | 18 | 30 | 17 | 3 | 1 | 4 | 73 |
-| **Total** | **52** | **75** | **91** | **55** | **11** | **5** | **289** |
+| Plataforma | 20 | 30 | 17 | 3 | 1 | 4 | 75 |
+| **Total** | **55** | **75** | **91** | **55** | **11** | **5** | **292** |
 
 ---
 
@@ -143,7 +143,7 @@ Que `qa` esté siempre utilizable y que ningún cambio entre sin pruebas ni docu
 
 #### EST-005 · Proteger `qa`: sin CI en verde no se fusiona
 
-[#1550](https://github.com/Nicolas11Leon/Tunner/issues/1550) · P0 · Fase 0 · Plataforma · Tamaño S · Depende de: [EST-001](#est-001), [EST-002](#est-002), [EST-003](#est-003), [EST-004](#est-004) · Relacionado: [#1523](https://github.com/Nicolas11Leon/Tunner/issues/1523), [#1529](https://github.com/Nicolas11Leon/Tunner/issues/1529), [#1530](https://github.com/Nicolas11Leon/Tunner/issues/1530), [#1531](https://github.com/Nicolas11Leon/Tunner/issues/1531)
+[#1550](https://github.com/Nicolas11Leon/Tunner/issues/1550) · P0 · Fase 0 · Plataforma · Tamaño S · Depende de: [EST-001](#est-001), [EST-002](#est-002), [EST-003](#est-003), [EST-004](#est-004), [EST-089](#est-089) · Relacionado: [#1523](https://github.com/Nicolas11Leon/Tunner/issues/1523), [#1529](https://github.com/Nicolas11Leon/Tunner/issues/1529), [#1530](https://github.com/Nicolas11Leon/Tunner/issues/1530), [#1531](https://github.com/Nicolas11Leon/Tunner/issues/1531)
 
 **Problema.** `qa` no tiene protección: 56 de los últimos 60 PR se fusionaron con alguna comprobación en rojo.
 
@@ -207,6 +207,22 @@ Que `qa` esté siempre utilizable y que ningún cambio entre sin pruebas ni docu
 - Cada issue se cierra con una captura, una grabación o una medición tomada en la app.
 - Los que fallen vuelven a la fase 0.
 - Una automatización marca el issue al fusionar en `qa`.
+
+<a id="est-089"></a>
+
+#### EST-089 · Que la prueba de acordes no falle cuando CI va cargada
+
+[#1639](https://github.com/Nicolas11Leon/Tunner/issues/1639) · P1 · Fase 0 · Plataforma · Tamaño M · Depende de: nada · Relacionado: [#1523](https://github.com/Nicolas11Leon/Tunner/issues/1523)
+
+**Problema.** `chord_truth_corpus_test.dart` falla en torno a una de cada cien ejecuciones de CI: 4 de 427 entre el 1 y el 21 de diciembre, y otra el día 27. Entrega el acorde una sola vez, en seis bloques, y el detector descarta a propósito los que esperan más de 45 ms (`pitch_detector_service.dart:432-436` y `:580-586`). Con el equipo ocupado se pierden casi todos y el acorde no se reconoce. Con `qa` protegida, cada fallo así bloquearía un PR sin motivo.
+
+Otras tres pruebas fallaron en local con el equipo cargado y pasan cuando corren solas: `us_5_3_media_vault_playback_and_persistence_test.dart:165`, `us_fs_02_fast_polyphonic_song_transcription_test.dart:108` y `a2_us_1_7_heavy_compute_isolate_offload_test.dart:182`.
+
+**Hecho cuando:**
+
+- La prueba de acordes pasa 40 de 40 veces con ocho arranques a la vez, sin subir su plazo ni cambiar el descarte del detector.
+- Sigue fallando si el detector reconoce otro acorde.
+- Las otras tres dejan de depender de la carga del equipo, sin relajar sus límites.
 
 ### EST-E02. Nada miente y nada se pierde
 
@@ -364,6 +380,43 @@ Quitar de todos los módulos los datos falsos, los fallos silenciosos y las pér
 **Hecho cuando:**
 
 - La versión sale del paquete compilado en todos los lugares donde aparece.
+
+<a id="est-088"></a>
+
+#### EST-088 · Que el tempo y los efectos se oigan en los platos DJ
+
+[#1638](https://github.com/Nicolas11Leon/Tunner/issues/1638) · P1 · Fase 0 · DJ · Tamaño M · Depende de: nada · Relacionado: [#651](https://github.com/Nicolas11Leon/Tunner/issues/651), [#1504](https://github.com/Nicolas11Leon/Tunner/issues/1504), [#1523](https://github.com/Nicolas11Leon/Tunner/issues/1523)
+
+**Problema.** Los mandos de tempo, sincronización, bloqueo de tono, delay y Beat FX se mueven, pero el sonido no cambia. El motor solo crea esos efectos para las cuatro primeras pistas (`tunner_audio_engine.c:143`), y los platos usan la 7 y la 8 (`dj_deck_audio_service.dart:39-40`) desde el [PR 609](https://github.com/Nicolas11Leon/Tunner/pull/609), del 7 de diciembre. Allí las órdenes se descartan sin error. El ecualizador y el filtro sí funcionan.
+
+Ampliar el límite no basta. En las pistas que sí tienen los efectos, cambiar el tempo acaba cortando el sonido: sin bloqueo de tono queda en silencio en 0,7 segundos, y con él hay cortes desde 1,6 segundos (medido con bloques de 256 muestras). En cada bloque el motor pide 32 o 64 muestras más de las que usa (`tunner_audio_engine_mix.c:277` y `:308`), y el sobrante se acumula hasta desbordar el búfer. Además, con el bloqueo de tono activado nunca se aplica el cambio de tonalidad.
+
+**Hecho cuando:**
+
+- En los dos platos, el tempo, la sincronización, el bloqueo de tono, el cambio de tonalidad, el delay y cada Beat FX cambian el sonido, medido en las pistas que usa la consola.
+- Una canción de cinco minutos suena entera, sin silencios ni cortes, con tempos de 0,5 a 2 y con el bloqueo de tono activado o no.
+- Las pruebas nuevas fallan con el código actual y pasan con el arreglo.
+- Una persona mezcla en la app dos canciones de distinto tempo y lo confirma de oído.
+
+<a id="est-090"></a>
+
+#### EST-090 · Dar el registrador de la sesión al resto de servicios
+
+[#1640](https://github.com/Nicolas11Leon/Tunner/issues/1640) · P2 · Fase 0 · Plataforma · Tamaño M · Depende de: nada · Relacionado: [#1506](https://github.com/Nicolas11Leon/Tunner/issues/1506), [#1531](https://github.com/Nicolas11Leon/Tunner/issues/1531)
+
+**Problema.** El ADR 0292 (`0292_explicit_logger_composition_roots.md`) pide que todos los servicios anoten sus avisos en el registrador de su sesión. [#1531](https://github.com/Nicolas11Leon/Tunner/issues/1531) lo corrige en la entrada y la salida de audio; faltan los demás:
+
+- El sintetizador, el detector de altura y la grabadora de prácticas nombran el registrador global en 18 sitios y no aceptan otro.
+- El guardado de ajustes y el de la consola DJ usan el global, porque la composición no les da ninguno (`studio_composition_root.dart:367`, `:401`, `:415` y `:419`).
+- Se pierden los avisos del acceso a archivos, del importador (`:238` y `:370`) y del puente de audio del servidor MCP (`headless_composition_root.dart:161`).
+
+Quien busca la causa de un fallo no encuentra esos avisos en el registro de su sesión.
+
+**Hecho cuando:**
+
+- En `lib/`, `StudioDebugLogger.instance` solo aparece en su propio archivo y en `main.dart`.
+- La comprobación de arquitectura ARCH-07 lo exige en todo `lib/`, sin lista de excepciones.
+- Con dos sesiones abiertas a la vez, cada aviso llega solo a la suya.
 
 ### EST-E03. Núcleo musical único
 
@@ -1795,6 +1848,8 @@ El mantenedor aprobó la publicación el 27 de diciembre de 2026, y ese día se 
 4. Los 202 issues que ya estaban abiertos recibieron su hito y su carril. [#651](https://github.com/Nicolas11Leon/Tunner/issues/651) tenía el hito «E02», que se sustituyó por el de su fase.
 5. Los 39 issues de la sección 4.2 recibieron un comentario con el cambio de enfoque.
 6. Se corrigió el título de cinco issues que quedó cortado al crearlos: [#1324](https://github.com/Nicolas11Leon/Tunner/issues/1324), [#1327](https://github.com/Nicolas11Leon/Tunner/issues/1327), [#1398](https://github.com/Nicolas11Leon/Tunner/issues/1398), [#1409](https://github.com/Nicolas11Leon/Tunner/issues/1409) y [#1468](https://github.com/Nicolas11Leon/Tunner/issues/1468).
+
+El 28 de diciembre, también con su aprobación, se añadieron tres issues a la fase 0. Salieron al arreglar las pruebas que tenían `qa` en rojo: [#1638](https://github.com/Nicolas11Leon/Tunner/issues/1638) (EST-088), [#1639](https://github.com/Nicolas11Leon/Tunner/issues/1639) (EST-089) y [#1640](https://github.com/Nicolas11Leon/Tunner/issues/1640) (EST-090).
 
 No se cerró ni se borró ningún issue. Los 11 de la sección 4.1 se cierran después de comprobarlos en la app.
 

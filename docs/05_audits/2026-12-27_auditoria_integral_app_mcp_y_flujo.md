@@ -6,7 +6,7 @@
 - **Título Oficial:** `Auditoría integral de la aplicación, el servidor MCP y el flujo de trabajo`
 - **Estado:** `Approved`
 - **Fecha de Creación:** `2026-12-27`
-- **Última Modificación:** `2026-12-27`
+- **Última Modificación:** `2026-12-28`
 - **Fase Asociada:** `Global`
 - **Revisor Principal:** `Nicolás León`
 - **Versión auditada:** rama `qa`, commit `bc5003dd` (2026-12-20)
@@ -69,7 +69,7 @@ Gravedad: **S0** impide el objetivo del producto o muestra datos falsos; **S1** 
 
 | ID | Gravedad | Hallazgo | Respuesta |
 |---|---|---|---|
-| H-01 | S0 | Se fusiona con pruebas en rojo | [EST-001](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-001), [EST-002](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-002), [EST-005](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-005), [#1523](https://github.com/Nicolas11Leon/Tunner/issues/1523), [#1529](https://github.com/Nicolas11Leon/Tunner/issues/1529), [#1530](https://github.com/Nicolas11Leon/Tunner/issues/1530), [#1531](https://github.com/Nicolas11Leon/Tunner/issues/1531) |
+| H-01 | S0 | Se fusiona con pruebas en rojo | [EST-001](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-001), [EST-002](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-002), [EST-089](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-089), [EST-005](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-005), [#1523](https://github.com/Nicolas11Leon/Tunner/issues/1523), [#1529](https://github.com/Nicolas11Leon/Tunner/issues/1529), [#1530](https://github.com/Nicolas11Leon/Tunner/issues/1530), [#1531](https://github.com/Nicolas11Leon/Tunner/issues/1531) |
 | H-02 | S0 | No existe un lugar para producir una canción | [EST-044](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-044), [EST-045](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-045), [EST-046](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-046), [EST-048](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-048) |
 | H-03 | S0 | El lector de cifrados falla en 24 de 27 acordes | [EST-022](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-022) |
 | H-04 | S0 | El bajo y la batería generados caben en el 0,4 % del compás | [EST-021](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-021), [EST-023](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-023) |
@@ -85,8 +85,9 @@ Gravedad: **S0** impide el objetivo del producto o muestra datos falsos; **S1** 
 | H-13 | S1 | Sin respuesta del audio del sistema, la app no abre | [EST-011](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-011) |
 | H-14 | S1 | La interfaz mezcla idiomas, estilos y datos engañosos | [EST-030](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-030), [EST-031](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-031), [EST-032](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-032), [EST-033](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-033), [EST-015](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-015), [EST-019](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-019) |
 | H-15 | S1 | Todo suena con un único banco básico | [EST-055](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-055), [EST-056](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-056) |
-| H-16 | S1 | 36 errores se ocultan sin avisar | [EST-017](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-017) |
+| H-16 | S1 | 36 errores se ocultan sin avisar | [EST-017](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-017), [EST-090](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-090) |
 | H-17 | S1 | Las canciones de ejemplo están casi vacías | [EST-052](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-052) |
+| H-22 | S1 | El tempo y los efectos de los platos DJ no actúan sobre el sonido | [EST-088](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-088) |
 | H-18 | S2 | Piezas duplicadas: teoría, modelos, formatos y servidores MCP | [EST-025](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-025), [EST-044](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-044), [EST-072](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-072), [EST-080](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-080) |
 | H-19 | S2 | Faltan funciones básicas de un estudio | Épicas 5 a 7 |
 | H-20 | S2 | Licencias y marcas por aclarar | [EST-008](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-008), [EST-055](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-055), [EST-043](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-043) |
@@ -112,6 +113,8 @@ Estado de las pruebas en rojo del commit auditado:
 | Registrador inyectado | Falla | Falla | `studio_composition_root.dart` usa el registrador global |
 | Mezcla continua de dos platos DJ | Falla | Pasa | Intermitente: cinco bloques seguidos en silencio en CI |
 | Captura del afinador (integración) | Falla | No repetida | Busca un botón que solo existe en modo Pro, y el modo inicial ahora es Simple |
+
+Los cuatro arreglos están en los PR [1634](https://github.com/Nicolas11Leon/Tunner/pull/1634), [1635](https://github.com/Nicolas11Leon/Tunner/pull/1635), [1636](https://github.com/Nicolas11Leon/Tunner/pull/1636) y [1637](https://github.com/Nicolas11Leon/Tunner/pull/1637). Queda otra prueba que falla en torno a una de cada cien ejecuciones, la de acordes (`chord_truth_corpus_test.dart`), según los datos del expediente de [#1523](https://github.com/Nicolas11Leon/Tunner/issues/1523). [EST-089](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-089) la corrige antes de proteger `qa`.
 
 ### H-02. No existe un lugar para producir una canción
 
@@ -236,6 +239,8 @@ El sonido sale de un banco de 6 MB, con los dos canales idénticos y un timbre �
 
 36 bloques `catch` de `lib/` descartan el error sin registrarlo. Explican parte de los fallos que se perciben como «no pasa nada al pulsar».
 
+Otros avisos no llegan al registro de la sesión: los del sintetizador, el detector de altura, la grabadora y el guardado van a un registrador global, y los del importador y el acceso a archivos se pierden.
+
 ### H-17. Las canciones de ejemplo están casi vacías
 
 El Canon en Re Mayor tiene 2 compases y 8 notas de melodía. Sus pistas de bajo y armonía aparecen en el mezclador, pero no contienen notas (`song_decomposer_service.dart:79-162`). Al exportar, la app las rellena con las pistas inventadas de H-06.
@@ -258,7 +263,7 @@ El Canon en Re Mayor tiene 2 compases y 8 notas de melodía. Sus pistas de bajo 
 | Exportar pistas separadas | Los archivos no contienen las notas de cada pista (H-06) | 0 y 2 |
 | Teclado MIDI por USB | La consola DJ sabe interpretar los mensajes, pero nada se los envía | 3 |
 | Automatización por pista | No existe; el panel con ese nombre contiene rutinas de práctica | 3 |
-| Efectos por pista | Solo en el rack y la consola DJ | 3 |
+| Efectos por pista | En el rack. En la consola DJ solo actúan el ecualizador y el filtro (H-22) | 0 y 3 |
 | Compensación de latencia | Existe al grabar en la Bóveda; falta para los efectos | 3 |
 | Secuenciador por pasos | La lógica está escrita, sin pantalla | 3 |
 | Plugins de terceros (CLAP, VST3) | No existe | 3 |
@@ -274,6 +279,22 @@ El Canon en Re Mayor tiene 2 compases y 8 notas de melodía. Sus pistas de bajo 
 Las partituras, tomas y presets se guardan en `Documents/TunnerProjects`, una ruta en inglés escrita a mano (`local_disk_studio_file_system_repository.dart:87-89`). Los ajustes, los proyectos del rack y otra copia del audio exportado van a la carpeta de documentos del sistema. En un equipo en español son dos carpetas distintas, y el usuario no encuentra parte de su trabajo.
 
 En Android el riesgo es mayor. Si el sistema no define la variable `HOME`, algo habitual allí, la app crea una carpeta temporal nueva en cada arranque (`:93`), y lo guardado dejaría de verse al volver a abrirla. Esto se deduce del código; no se probó en un dispositivo.
+
+### H-22. El tempo y los efectos de los platos DJ no actúan sobre el sonido
+
+Este fallo no salió en la auditoría del 27 de diciembre, que daba por buenos los efectos de la consola. Apareció al arreglar [#1523](https://github.com/Nicolas11Leon/Tunner/issues/1523) y se añadió el día 28, después de medirlo en el motor con un tono de 440 Hz y bloques de 256 muestras:
+
+| Orden | Pistas 0 y 3 | Pistas 7 y 8, las de los platos |
+|---|---|---|
+| Tempo a 1,25, sin bloqueo de tono | Sube a 550 Hz y queda en silencio en 0,7 segundos | Sin cambio |
+| Tempo a 1,25, con bloqueo de tono | Conserva los 440 Hz, con cortes desde 1,7 segundos | Sin cambio |
+| Cambio de tonalidad, con bloqueo de tono | Sin cambio | Sin cambio |
+| Delay y los cinco Beat FX | Cambia | Sin cambio |
+| Ecualizador y filtro | Cambia | Cambia |
+
+- **Por qué no se oye.** El motor solo crea el tempo, el delay y los Beat FX para las cuatro primeras pistas (`tunner_audio_engine.c:143`). Los platos usan la 7 y la 8 (`dj_deck_audio_service.dart:39-40`) desde el [PR 609](https://github.com/Nicolas11Leon/Tunner/pull/609), del 7 de diciembre. Las órdenes se descartan sin error.
+- **Por qué se corta en las otras.** En cada bloque el motor pide 32 o 64 muestras más de las que usa (`tunner_audio_engine_mix.c:277` y `:308`), y el sobrante se acumula hasta desbordar el búfer. En una copia del motor sin ese margen, los cortes no aparecieron en ocho segundos.
+- **Por qué no lo ven las pruebas.** Las de tempo y Beat FX miden la pista 0, y las de tempo siempre con el bloqueo de tono (`dsp07_wsola_quality_test.dart:116`, `beat_fx_test.c:134`).
 
 ---
 
@@ -298,7 +319,7 @@ En Android el riesgo es mayor. Si el sistema no define la variable `HOME`, algo 
 | `song_library` | Notación | 7.455 | Parcial | 5 | Ejemplos casi vacíos (H-17) |
 | `transcription` | Notación | 3.346 | No | 5 | Sin medir con voz real |
 | `universal_importer` | Notación | 16.601 | Parcial, por MCP | 4 | Exportaciones incompletas (H-06) |
-| `dj_console` | DJ | 31.805 | Parcial | 13 | El módulo más grande; demasiados controles a la vez |
+| `dj_console` | DJ | 31.805 | Parcial | 13 | El tempo y los efectos de los platos no suenan (H-22); demasiados controles a la vez |
 | `acoustic_lab` | Práctica y aprendizaje | 941 | No | 5 | Sus textos anuncian más de lo que analiza ([#1384](https://github.com/Nicolas11Leon/Tunner/issues/1384)) |
 | `chord_analyzer` | Práctica y aprendizaje | 3.562 | No | 5 | Muestra «conectado» y un acorde por defecto sin señal ([#1388](https://github.com/Nicolas11Leon/Tunner/issues/1388)) |
 | `drone` | Práctica y aprendizaje | 1.040 | No | 5 | Sin hallazgos nuevos |
@@ -340,6 +361,7 @@ Estas decisiones se tomaron el 27 de diciembre de 2026 y quedan registradas en e
 
 - La aplicación se probó solo en Linux. Windows, macOS, Android e iOS quedan pendientes, y lo que se dice de Android sale de leer el código.
 - 16 de los 33 módulos no se usaron en vivo; [EST-018](../05_implementation_plans/backlog_estudio_de_cancion_2026.md#est-018) cubre ese hueco.
+- No se midió si cada mando cambia el sonido. Por eso se escapó H-22.
 - No se probaron la transcripción de audio, la conexión del MCP con la app abierta, la grabación con un micrófono real, la consola DJ con un controlador ni la exportación ABC desde la app.
 - La batería completa de pruebas no se repitió en local: se usaron los registros de CI y se repitieron tres de las cuatro pruebas en rojo.
 - El tablero de proyectos de GitHub no se pudo revisar por falta de permiso de lectura.
