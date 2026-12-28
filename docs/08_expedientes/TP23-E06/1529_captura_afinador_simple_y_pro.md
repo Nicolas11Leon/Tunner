@@ -6,7 +6,7 @@
 - **Épica, fase y carril:** [TP23-E06 (#1506)](https://github.com/Nicolas11Leon/Tunner/issues/1506) · EST Fase 0 · Carril plataforma
 - **Tipo:** Fallo
 - **Estado:** Pruebas
-- **PR:** pendiente de abrir
+- **PR:** [#1637](https://github.com/Nicolas11Leon/Tunner/pull/1637)
 - **ADR y casos de uso relacionados:** [ADR 0363](../../04_adrs/0363_universal_simple_pro_progressive_disclosure.md) (la app arranca en Simple), [UC 22](../../02_use_cases/22_uc_dual_experience_mode.md), [UC 100](../../02_use_cases/100_uc_universal_simple_pro_and_zero_silent_failures.md) y la [especificación QA-03](../../03_technical_specifications/qa_03_linux_studio_integration.md). No hay ADR nuevo: cambia una prueba, no la app.
 
 ---
@@ -84,13 +84,14 @@ sequenceDiagram
 ## 4. Implementación
 
 - **Qué se cambió y dónde:**
-  - `integration_test/studio_workflows_integration_test.dart`: la prueba del afinador se divide en dos, una por modo, con los mismos pasos en una función común. El micrófono de prueba anota cada orden de arrancar y de parar que recibe.
+  - `integration_test/studio_workflows_integration_test.dart`: la prueba del afinador se divide en dos, una por modo, con los mismos pasos en una función común. El micrófono de prueba anota cada orden de arrancar y de parar que recibe, y la nota suena hasta que aparece en pantalla.
   - `docs/03_technical_specifications/qa_03_linux_studio_integration.md`: el requisito REQ-02 pide un escenario por modo y aclara que la entrada es una onda calculada.
 - **Qué fue distinto al plan, y por qué:**
   - En Pro hay dos botones de escucha: el de la barra superior y el del espacio de práctica, que usa la misma clave que el de Simple. Buscar «cualquiera de los dos» habría pulsado un botón distinto en cada modo sin que se notara. La prueba de Pro usa el de la barra.
   - Simple muestra la desviación con dos decimales y Pro con uno. La prueba de Simple comprueba la nota, la frecuencia y el estado «AFINADO», sin fijar los decimales.
-- **Constantes nuevas y su justificación:** no hay. La onda, su duración y el plazo de cinco segundos ya estaban.
-- **Cómo volver atrás si falla:** revertir el commit `74ea5da8`. No cambia la app.
+  - El detector descarta los bloques de sonido que esperan más de 45 ms. Con una sola entrega, la nota podría perderse en un equipo cargado, así que la prueba la repite hasta que se lee. Es una precaución: medidas sobre el detector con ocho arranques en frío a la vez, las dos formas pasaron 14 de 14 veces. Con la nota repetida, dos de esas veces se descartó un bloque y la lectura llegó igual.
+- **Constantes nuevas y su justificación:** cada entrega de sonido tiene 2048 muestras, unos 46 ms a 44,1 kHz, y se repite en cada espera de 25 ms de la prueba. La lectura llega así mucho antes del plazo de cinco segundos, que ya estaba.
+- **Cómo volver atrás si falla:** revertir los commits `5498fed9` y `74ea5da8`. No cambian la app.
 
 ## 5. Pruebas
 
@@ -112,12 +113,16 @@ Se comprobó que las pruebas detectan cada error, provocándolo a propósito en 
 
 Los cuatro archivos de integración de Linux, con las órdenes de CI:
 
-| Archivo | Resultado en local |
-|---|---|
-| `app_boot_integration_test.dart` | 1 pasa |
-| `mcp_dispatcher_roundtrip_integration_test.dart` | 1 pasa |
-| `musicxml_midi_roundtrip_integration_test.dart` | 1 pasa |
-| `studio_workflows_integration_test.dart` | 4 pasan: platos de DJ, afinador en el modo inicial, afinador en Pro y partituras |
+| Archivo | En local | En la CI del [PR #1637](https://github.com/Nicolas11Leon/Tunner/pull/1637), [trabajo completo](https://github.com/Nicolas11Leon/Tunner/actions/runs/52206025963/job/161440112669) |
+|---|---|---|
+| `app_boot_integration_test.dart` | 1 pasa | 1 pasa |
+| `mcp_dispatcher_roundtrip_integration_test.dart` | 1 pasa | 1 pasa |
+| `musicxml_midi_roundtrip_integration_test.dart` | 1 pasa | 1 pasa |
+| `studio_workflows_integration_test.dart` | 4 pasan: platos de DJ, afinador en el modo inicial, afinador en Pro y partituras | Las mismas 4 pasan |
+
+Esa ejecución de CI es del commit `c37ab2d6`, anterior a la nota repetida. El resultado de la versión final está en el PR.
+
+Con los arreglos de los PR [#1634](https://github.com/Nicolas11Leon/Tunner/pull/1634), [#1635](https://github.com/Nicolas11Leon/Tunner/pull/1635), [#1636](https://github.com/Nicolas11Leon/Tunner/pull/1636) y [#1637](https://github.com/Nicolas11Leon/Tunner/pull/1637) juntos, la puerta completa pasa en local: los cuatro grupos suman 4957 pruebas sin fallos, la cobertura es del 89,00 % y pasan los cuatro archivos de integración.
 
 Análisis, formato, tamaño de archivos y guiones de CI: sin avisos. El cambio no toca `lib/` ni `test/`, así que no altera los cuatro grupos de pruebas ni la cobertura.
 
@@ -133,7 +138,7 @@ Análisis, formato, tamaño de archivos y guiones de CI: sin avisos. El cambio n
 
 ## 7. Cierre
 
-- [ ] Se cumplen todos los puntos de «Hecho cuando». Falta la ejecución en CI.
+- [x] Se cumplen todos los puntos de «Hecho cuando».
 - [ ] CI está en verde.
 - [ ] Una persona lo usó en la app.
 - [x] Los textos nuevos están en español e inglés. No aplica: no hay textos de interfaz nuevos.
