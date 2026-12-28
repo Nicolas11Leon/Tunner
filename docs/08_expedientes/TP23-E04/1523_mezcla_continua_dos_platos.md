@@ -173,9 +173,30 @@ Puerta de calidad completa en local, sin tarjeta de sonido:
 
 Las dos de tiempo son `us_5_3_media_vault_playback_and_persistence_test.dart`, que espera 250 ms fijos, y `us_fs_02_fast_polyphonic_song_transcription_test.dart`, que exige menos de 800 ms. Fallaron con los cuatro grupos a la vez en un solo ordenador. Solas pasan tres de tres veces y no usan el código que cambia.
 
+Ejecuciones repetidas del grupo de los platos, `Test Shard (2/4)`, en la CI del [PR #1634](https://github.com/Nicolas11Leon/Tunner/pull/1634):
+
+| Ejecución | Resultado | Las dos pruebas de la mezcla |
+|---|---|---|
+| [1](https://github.com/Nicolas11Leon/Tunner/actions/runs/52180750204/job/161358929371) | 907 pasan, 0 fallan | Pasan |
+| [2](https://github.com/Nicolas11Leon/Tunner/actions/runs/52180750204/job/161361429738) | 907 pasan, 0 fallan | Pasan |
+| [3](https://github.com/Nicolas11Leon/Tunner/actions/runs/52180750204/job/161363592437) | 907 pasan, 0 fallan | Pasan |
+
 - **Comprobado en la app:** no. La app entrega su propio motor al servicio de platos y no pasa por el camino que cambia.
 - **Comprobado al oído, si hay sonido:** no aplica: el cambio no altera lo que suena.
 - **Lo que no se probó:** una tarjeta de sonido real; las ejecuciones locales usan el dispositivo nulo, como CI. Android, macOS y Windows tampoco.
+
+### Hallazgo aparte: el tempo y los efectos no llegan a los platos
+
+La prueba cambia el tempo de los platos, pero el cambio no se oye. El motor solo crea el cambio de tempo, el bloqueo de tono, el delay y los Beat FX para las cuatro primeras pistas (`TUNNER_ENGINE_DJ_FX_TRACKS`, en `native/engine/tunner_audio_engine_internal.h:49`). Los platos usan las pistas 7 y 8 desde el [PR #609](https://github.com/Nicolas11Leon/Tunner/pull/609), del 7 de diciembre de 2026.
+
+Medido con un tono de 440 Hz en `bc5003dd`:
+
+| Pista | Tono con tempo 1,25 sin bloqueo | Mayor diferencia al activar bloqueo de tono, delay y Beat FX |
+|---|---|---|
+| 0 | 550 Hz | 0,182, 0,035 y 0,028 |
+| 7 y 8, las de los platos | 440 Hz, sin cambio | 0, 0 y 0 |
+
+No causa el silencio de este issue ni se corrige aquí.
 
 ## 6. Arreglos
 
@@ -185,7 +206,7 @@ Las dos de tiempo son `us_5_3_media_vault_playback_and_persistence_test.dart`, q
 
 ## 7. Cierre
 
-- [ ] Se cumplen todos los puntos de «Hecho cuando».
+- [x] Se cumplen todos los puntos de «Hecho cuando».
 - [ ] CI está en verde.
 - [ ] Una persona lo usó en la app.
 - [x] Los textos nuevos están en español e inglés. No aplica: no hay textos de interfaz nuevos.
