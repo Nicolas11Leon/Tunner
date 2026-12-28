@@ -5,7 +5,7 @@
 - **Issue:** [#1531](https://github.com/Nicolas11Leon/Tunner/issues/1531)
 - **Épica, fase y carril:** [TP23-E06 (#1506)](https://github.com/Nicolas11Leon/Tunner/issues/1506) · EST Fase 0 · Carril plataforma
 - **Tipo:** Fallo
-- **Estado:** Análisis
+- **Estado:** Pruebas
 - **PR:** pendiente de abrir
 - **ADR y casos de uso relacionados:** [ADR 0292](../../04_adrs/0292_explicit_logger_composition_roots.md) (cada composición lleva su registrador) y [UC 259](../../02_use_cases/259_uc_no_service_locator_singletons_fallbacks.md). No hay ADR nuevo: el cambio vuelve a cumplir el ADR 0292.
 
@@ -85,21 +85,67 @@ sequenceDiagram
 
 ## 4. Implementación
 
-*Pendiente: se completa al terminar el código.*
+- **Qué se cambió y dónde:**
+  - `lib/app/studio_composition_root.dart`: los cinco componentes de audio de la tabla reciben `effectiveLogger`. El transcodificador se crea una sola vez y se reparte a los tres sitios que lo usan, en vez de crear tres.
+  - `test/app/audio_logger_injection_test.dart` (nuevo): dos composiciones a la vez, cada una con su registrador de prueba. Provoca un micrófono denegado en la primera y un sonido que no se puede decodificar en la segunda.
+  - `test/core/architecture/a2_us_8_2_no_service_locator_or_fallbacks_test.dart`: ARCH-07 gana una segunda comprobación. Lee qué servicios de audio aceptan un registrador y falla si la composición crea alguno sin pasárselo. La comprobación que ya existía no cambia.
+- **Qué fue distinto al plan, y por qué:** la segunda comprobación de ARCH-07 no estaba prevista. Se añadió porque la primera no ve a los tres componentes que se olvidan del registrador: solo busca el nombre del global.
+- **Constantes nuevas y su justificación:** no hay.
+- **Cómo volver atrás si falla:** revertir el commit `3bf06290`. No cambia datos guardados ni ajustes.
 
 ## 5. Pruebas
 
-*Pendiente: se completa con los resultados.*
+| Prueba | Antes del cambio | Después del cambio | Dónde está |
+|---|---|---|---|
+| La composición no nombra el registrador global (ARCH-07) | Falla en `studio_composition_root.dart` | Pasa | `test/core/architecture/a2_us_8_2_no_service_locator_or_fallbacks_test.dart` |
+| La composición da su registrador a cada servicio de audio (ARCH-07, nueva) | Falla | Pasa | El mismo archivo |
+| Entrada: el micrófono denegado se anota solo en su composición | Falla: el registrador de prueba no recibe nada | Pasa: un aviso, y el otro registrador y el global quedan vacíos | `test/app/audio_logger_injection_test.dart` |
+| Salida: el sonido que no se puede decodificar se anota solo en su composición | Falla: el registrador de prueba no recibe nada | Pasa: avisan el canal y el transcodificador, y el otro registrador y el global quedan vacíos | El mismo archivo |
+
+Se comprobó que las pruebas detectan cada olvido, provocándolo a propósito:
+
+| Error provocado | Lo detectan |
+|---|---|
+| El motor de salida vuelve al registrador global | ARCH-07 y la prueba de salida |
+| El motor de entrada vuelve al registrador global | ARCH-07 y la prueba de entrada |
+| El transcodificador no recibe registrador | La comprobación nueva de ARCH-07 y la prueba de salida |
+| La matriz de dispositivos no recibe registrador | La comprobación nueva de ARCH-07 |
+| El puente DSP no recibe registrador | La comprobación nueva de ARCH-07 |
+
+Puerta de calidad completa en local, sin tarjeta de sonido:
+
+| Comprobación | Resultado |
+|---|---|
+| Análisis, formato, tamaño de archivos y guiones de CI | Sin avisos |
+| Cobertura | 89,01 % (mínimo 70 %) |
+| Grupo 0, el de arquitectura y composición | 2256 pasan, 0 fallan |
+| Grupo 1 | 898 pasan, 2 fallan: las de iconos ([#1530](https://github.com/Nicolas11Leon/Tunner/issues/1530)), que ya fallan en `qa` |
+| Grupo 2 | 871 pasan, 0 fallan |
+| Grupo 3 | 918 pasan, 0 fallan. Incluye la mezcla de dos platos ([#1523](https://github.com/Nicolas11Leon/Tunner/issues/1523)), que falla al azar |
+
+- **Comprobado en la app:** no. El cambio solo decide a qué registrador llega cada aviso.
+- **Comprobado al oído, si hay sonido:** no aplica.
+- **Lo que no se probó:** un micrófono o una salida reales que fallen. La denegación del permiso la responde el sustituto del sistema que usa la prueba.
+
+### Lo que queda fuera
+
+El issue limita el cambio a la composición. Siguen nombrando el registrador global por su cuenta:
+
+- `audio_synthesizer_service.dart` (9 avisos), `pitch_detector_service.dart` (7) y `practice_recorder_service.dart` (2), que no aceptan un registrador;
+- `StudioAudioEngine`, la salida de reserva cuando no hay motor nativo, que tampoco lo acepta;
+- el puente DSP de la composición sin interfaz (`headless_composition_root.dart:161`), que lo acepta y no lo recibe.
 
 ## 6. Arreglos
 
-*Pendiente: se completa si aparece un fallo durante la revisión.*
+| Fecha | Fallo | Causa | Arreglo | Prueba que evita que vuelva |
+|---|---|---|---|---|
+| Sin fallos hasta ahora | | | | |
 
 ## 7. Cierre
 
-- [ ] Se cumplen todos los puntos de «Hecho cuando».
+- [x] Se cumplen todos los puntos de «Hecho cuando».
 - [ ] CI está en verde.
 - [ ] Una persona lo usó en la app.
-- [ ] Los textos nuevos están en español e inglés.
-- [ ] No queda ninguna pieza terminada sin conectar.
-- [ ] Los documentos relacionados están actualizados.
+- [x] Los textos nuevos están en español e inglés. No aplica: no hay textos de interfaz nuevos.
+- [x] No queda ninguna pieza terminada sin conectar.
+- [x] Los documentos relacionados están actualizados. No aplica: el ADR 0292 ya describe este comportamiento.
