@@ -6,7 +6,7 @@
 - **Épica, fase y carril:** [TP23-E06 (#1506)](https://github.com/Nicolas11Leon/Tunner/issues/1506) · EST Fase 0 · Carril plataforma
 - **Tipo:** Fallo
 - **Estado:** Pruebas
-- **PR:** pendiente de abrir
+- **PR:** [#1636](https://github.com/Nicolas11Leon/Tunner/pull/1636)
 - **ADR y casos de uso relacionados:** [ADR 0292](../../04_adrs/0292_explicit_logger_composition_roots.md) (cada composición lleva su registrador) y [UC 259](../../02_use_cases/259_uc_no_service_locator_singletons_fallbacks.md). No hay ADR nuevo: el cambio vuelve a cumplir el ADR 0292.
 
 ---
@@ -122,6 +122,10 @@ Puerta de calidad completa en local, sin tarjeta de sonido:
 | Grupo 1 | 898 pasan, 2 fallan: las de iconos ([#1530](https://github.com/Nicolas11Leon/Tunner/issues/1530)), que ya fallan en `qa` |
 | Grupo 2 | 871 pasan, 0 fallan |
 | Grupo 3 | 918 pasan, 0 fallan. Incluye la mezcla de dos platos ([#1523](https://github.com/Nicolas11Leon/Tunner/issues/1523)), que falla al azar |
+
+En la CI del [PR #1636](https://github.com/Nicolas11Leon/Tunner/pull/1636), el grupo de arquitectura y composición, `Test Shard (0/4)`, pasa: [2257 pruebas, 0 fallos](https://github.com/Nicolas11Leon/Tunner/actions/runs/52205555339/job/161438448832).
+
+Con los arreglos de los PR [#1634](https://github.com/Nicolas11Leon/Tunner/pull/1634), [#1635](https://github.com/Nicolas11Leon/Tunner/pull/1635), [#1636](https://github.com/Nicolas11Leon/Tunner/pull/1636) y [#1637](https://github.com/Nicolas11Leon/Tunner/pull/1637) juntos, la puerta completa pasa en local: los cuatro grupos suman 4957 pruebas sin fallos, la cobertura es del 89,00 % y pasan los cuatro archivos de integración.
 
 - **Comprobado en la app:** no. El cambio solo decide a qué registrador llega cada aviso.
 - **Comprobado al oído, si hay sonido:** no aplica.
