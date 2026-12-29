@@ -173,6 +173,7 @@ abstract final class AbcScoreParserNoteHelper {
           volume: 1.0,
           midiChannel: percussionStaves.contains(staff) ? 10 : null,
           isPercussion: percussionStaves.contains(staff),
+          scoreStaff: staff,
         ),
     ];
   }

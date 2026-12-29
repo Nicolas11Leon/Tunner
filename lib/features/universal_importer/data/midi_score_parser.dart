@@ -138,6 +138,13 @@ class MidiScoreParser
     final instrumentParts = <InstrumentPartEntity>[];
     final stemScores = <String, HierarchicalScore>{};
 
+    // La percusión va detrás de los pentagramas melódicos, uno por parte.
+    final melodicStaffCount = melodicLayout.values.fold<int>(
+      0,
+      (count, layout) => math.max(count, layout.staff),
+    );
+    var percussionSeq = 0;
+
     var melodicSeq = 0;
     for (final entry in groupedStreams.entries) {
       final key = entry.key;
@@ -221,6 +228,14 @@ class MidiScoreParser
           volume: 0.85,
           midiChannel: key.$2 + 1,
           isPercussion: isPercussion,
+          scoreStaff: isPercussion
+              ? melodicStaffCount + (++percussionSeq)
+              : staff,
+          scoreVoice:
+              !isPercussion &&
+                  melodicLayout.values.where((l) => l.staff == staff).length > 1
+              ? voice
+              : null,
         ),
       );
       instrumentParts.add(
@@ -252,9 +267,6 @@ class MidiScoreParser
     // Construir partituras consolidadas (PPQ 960 canonica y proyeccion retrocompatible 1/16).
     final melodicParts = midiParts.where((p) => !p.isPercussion).toList();
     final percussionParts = midiParts.where((p) => p.isPercussion).toList();
-    final melodicStaffCount = melodicParts.isEmpty
-        ? 0
-        : melodicParts.map((p) => p.staff).reduce(math.max);
     final totalStaffCount = math.max(
       1,
       melodicStaffCount + percussionParts.length,
@@ -270,7 +282,7 @@ class MidiScoreParser
     }
     for (int i = 0; i < percussionParts.length; i++) {
       final part = percussionParts[i];
-      final percStaff = melodicStaffCount + i + 1;
+      final percStaff = melodicStaffCount + i + 1; // El de su AudioTrack.
       for (final note in part.notes) {
         allScoreNotes.add(
           _PositionedPartNote(note: note, staff: percStaff, voice: 1),

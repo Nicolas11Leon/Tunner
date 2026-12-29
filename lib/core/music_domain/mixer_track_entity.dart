@@ -12,6 +12,8 @@ class AudioTrack {
   final bool isSolo; // True si el canal está en modo Solo exclusivo
   final int? midiChannel; // Canal MIDI explícito (1..16; 10 = percusión GM)
   final bool isPercussion; // True si la pista es de percusión GM (canal 10)
+  final int? scoreStaff; // Pentagrama (desde 1) de sus notas en la principal
+  final int? scoreVoice; // Voz; solo si dos pistas comparten pentagrama
 
   const AudioTrack({
     required this.id,
@@ -23,6 +25,8 @@ class AudioTrack {
     this.isSolo = false,
     this.midiChannel,
     this.isPercussion = false,
+    this.scoreStaff,
+    this.scoreVoice,
   });
 
   /// Retorna la ganancia efectiva (de 0.0 a 1.0) teniendo en cuenta si hay algún otro canal en modo solo.
@@ -44,6 +48,8 @@ class AudioTrack {
     bool? isSolo,
     int? midiChannel,
     bool? isPercussion,
+    int? scoreStaff,
+    int? scoreVoice,
   }) {
     final targetVol = volume ?? this.volume;
     final targetPan = pan ?? this.pan;
@@ -57,6 +63,8 @@ class AudioTrack {
       isSolo: isSolo ?? this.isSolo,
       midiChannel: midiChannel ?? this.midiChannel,
       isPercussion: isPercussion ?? this.isPercussion,
+      scoreStaff: scoreStaff ?? this.scoreStaff,
+      scoreVoice: scoreVoice ?? this.scoreVoice,
     );
   }
 
@@ -70,6 +78,8 @@ class AudioTrack {
     'isSolo': isSolo,
     if (midiChannel != null) 'midiChannel': midiChannel,
     if (isPercussion) 'isPercussion': isPercussion,
+    if (scoreStaff != null) 'scoreStaff': scoreStaff,
+    if (scoreVoice != null) 'scoreVoice': scoreVoice,
   };
 
   factory AudioTrack.fromMap(Map<String, dynamic> map) {
@@ -85,6 +95,8 @@ class AudioTrack {
       isSolo: map['isSolo'] as bool? ?? false,
       midiChannel: (map['midiChannel'] as num?)?.toInt(),
       isPercussion: map['isPercussion'] as bool? ?? false,
+      scoreStaff: (map['scoreStaff'] as num?)?.toInt(),
+      scoreVoice: (map['scoreVoice'] as num?)?.toInt(),
     );
   }
 
@@ -100,7 +112,9 @@ class AudioTrack {
         other.isMuted == isMuted &&
         other.isSolo == isSolo &&
         other.midiChannel == midiChannel &&
-        other.isPercussion == isPercussion;
+        other.isPercussion == isPercussion &&
+        other.scoreStaff == scoreStaff &&
+        other.scoreVoice == scoreVoice;
   }
 
   @override
@@ -114,6 +128,8 @@ class AudioTrack {
     isSolo,
     midiChannel,
     isPercussion,
+    scoreStaff,
+    scoreVoice,
   );
 }
 

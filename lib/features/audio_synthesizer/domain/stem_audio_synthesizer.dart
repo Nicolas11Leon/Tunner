@@ -7,14 +7,15 @@ import '../../../core/audio/domain/offline_master_limiter.dart';
 import '../../../core/domain/theory/theory.dart';
 import 'package:tunner/core/music_domain/score_tree.dart';
 import 'package:tunner/core/music_domain/mixer_track_entity.dart';
+import 'package:tunner/core/music_domain/song_package_entity.dart';
 import '../../practice_recorder/domain/practice_recording_entity.dart';
 import '../../universal_importer/domain/canonical_midi_exporter.dart';
-import 'package:tunner/core/music_domain/note_entity.dart';
 import 'offline_score_wav_renderer.dart';
 import 'pcm_wav_synthesizer.dart';
 import 'polyphonic/polyphonic_voice_pool.dart';
 import 'sf2/i_soundfont_synthesizer_service.dart';
 import 'stem_export_entity.dart';
+import 'stem_track_notes_resolver.dart';
 
 part 'stem_timing_operations.dart';
 part 'stem_fallback_synthesis_operations.dart';

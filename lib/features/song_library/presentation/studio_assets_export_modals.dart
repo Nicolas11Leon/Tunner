@@ -230,6 +230,7 @@ class _StudioExportDialogState extends State<StudioExportDialog> {
       final safeName = title.replaceAll(RegExp(r'[^\w\s\-]'), '_');
       String targetPath = '';
       int byteCount = 0;
+      String skippedTracks = '';
 
       switch (formatId) {
         case 'musicxml':
@@ -283,6 +284,10 @@ class _StudioExportDialogState extends State<StudioExportDialog> {
           break;
         case 'stems':
           final result = await widget.viewModel.exportStemsAndMidi();
+          if (result.tracksWithoutNotes.isNotEmpty) {
+            skippedTracks =
+                ' Pistas sin notas, no exportadas: ${result.tracksWithoutNotes.join(', ')}.';
+          }
           targetPath = 'Tomas de Audio & WAV/';
           for (final f in result.files) {
             byteCount += f.sizeBytes;
@@ -304,9 +309,10 @@ class _StudioExportDialogState extends State<StudioExportDialog> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Exportación completada exitosamente ($targetPath • $byteCount bytes).',
+              'Exportación completada exitosamente ($targetPath • $byteCount bytes).$skippedTracks',
             ),
-            duration: const Duration(seconds: 4),
+            // Con la segunda frase hay el doble de texto que leer.
+            duration: Duration(seconds: skippedTracks.isEmpty ? 4 : 8),
             action: widget.fileSystemService != null
                 ? SnackBarAction(
                     label: 'Abrir Carpeta',

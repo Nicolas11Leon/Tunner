@@ -88,31 +88,24 @@ void main() {
         final score = HierarchicalScore(
           title: 'Estudio Estéreo Multi-Stem',
           baseBpm: 120,
+          staffCount: 4,
           measures: [
             MeasureEntity(
               index: 0,
               timeSignature: TimeSignature.commonTime44,
               notes: [
-                HierarchicalNote.note(
-                  startTick: 0,
-                  durationTicks: 4,
-                  noteName: 'C4',
-                ),
-                HierarchicalNote.note(
-                  startTick: 4,
-                  durationTicks: 4,
-                  noteName: 'E4',
-                ),
-                HierarchicalNote.note(
-                  startTick: 8,
-                  durationTicks: 4,
-                  noteName: 'G4',
-                ),
-                HierarchicalNote.note(
-                  startTick: 12,
-                  durationTicks: 4,
-                  noteName: 'C5',
-                ),
+                for (final (staff, name) in const [
+                  (1, 'C5'),
+                  (2, 'E4'),
+                  (3, 'G3'),
+                  (4, 'C3'),
+                ])
+                  HierarchicalNote.note(
+                    startTick: 0,
+                    durationTicks: 16,
+                    noteName: name,
+                    staff: staff,
+                  ),
               ],
             ),
           ],
@@ -128,24 +121,28 @@ void main() {
           stems: const [
             AudioTrack(
               id: 'lead_voice',
+              scoreStaff: 1,
               title: 'Voz Principal',
               instrumentIcon: 'voice',
               volume: 0.9,
             ),
             AudioTrack(
               id: 'piano_harmony',
+              scoreStaff: 2,
               title: 'Piano Base',
               instrumentIcon: 'piano',
               volume: 0.8,
             ),
             AudioTrack(
               id: 'acoustic_guitar',
+              scoreStaff: 3,
               title: 'Guitarra Rítmica',
               instrumentIcon: 'guitar',
               volume: 0.7,
             ),
             AudioTrack(
               id: 'bass_line',
+              scoreStaff: 4,
               title: 'Bajo Acústico',
               instrumentIcon: 'bass',
               volume: 0.85,

@@ -8,6 +8,7 @@ import '../../../features/drone/domain/drone_timbre.dart';
 import '../../../features/drone/domain/harmonic_drone_config.dart';
 import '../../../features/mixer/domain/mixer_track_entity.dart';
 import '../../../features/sheet_music/domain/score_tree.dart';
+import '../../../features/song_library/domain/song_package_entity.dart';
 import '../../../features/tuner/domain/temperament_engine.dart';
 import '../../protocol/mcp_error_codes.dart';
 import '../../protocol/mcp_primitives.dart';
@@ -157,6 +158,7 @@ class SynthDroneMcpHandlers2 {
 
     FullSongScore? fullScore;
     HierarchicalScore? hierarchicalScore;
+    SongPackage? package;
 
     if (hasFullSong) {
       final Object? rawFull = rawFullScore ?? rawScore;
@@ -178,8 +180,9 @@ class SynthDroneMcpHandlers2 {
         );
       }
       hierarchicalScore = HierarchicalScore.fromMap(rawScore);
-    } else if (ctx.facade.activeScore != null) {
-      hierarchicalScore = ctx.facade.activeScore!;
+    } else if (ctx.facade.scoreSession.activeSongPackage != null) {
+      package = ctx.facade.scoreSession.activeSongPackage;
+      hierarchicalScore = package!.score;
     } else {
       throw const McpException.invalidParams(
         'Provide "scoreJson", "fullScoreJson", or load an active score in the session.',
@@ -253,6 +256,10 @@ class SynthDroneMcpHandlers2 {
     // the persistence callback cannot pull the live facade into Isolate.run.
     final exportRoot = ctx.facade.pathGuard.canonicalRootPath;
     final synth = ctx.stemSynthesizer;
+    final mixer = MixerConsoleEntity(
+      metronomeTrack: MixerConsoleEntity.defaultSetup().metronomeTrack,
+      stems: package?.tracks ?? const [],
+    );
     final bundle = await Isolate.run(() {
       final sf2 = SynthDroneMcpContext.createIsolatedSoundFontService(
         nativeFilePath: nativeSf2Path,
@@ -287,7 +294,8 @@ class SynthDroneMcpHandlers2 {
         }
         return synth.exportStemsAndMidi(
           score: hierarchicalScore!,
-          mixerConsole: MixerConsoleEntity.defaultSetup(),
+          mixerConsole: mixer,
+          package: package,
           bpm: bpm,
           trackTitle: trackTitle,
           config: config,
@@ -320,6 +328,7 @@ class SynthDroneMcpHandlers2 {
       'totalBytes': bundle.totalBytes,
       'sampleFormat': sampleFormat.name,
       'files': bundle.files.map((f) => f.toJson()).toList(growable: false),
+      'tracksWithoutNotes': bundle.tracksWithoutNotes,
     });
   }
 

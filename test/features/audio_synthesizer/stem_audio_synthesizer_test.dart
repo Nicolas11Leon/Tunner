@@ -145,29 +145,6 @@ void main() {
       },
     );
 
-    test(
-      'synthesizeMelodySamples generates non-zero signal for active notes',
-      () {
-        const sampleRate = 44100;
-        final totalSamples = (4.0 * sampleRate).round();
-
-        final melodyBuffer = synthesizer.synthesizeMelodySamples(
-          score: score,
-          bpm: 120,
-          sampleRate: sampleRate,
-          totalSamples: totalSamples,
-        );
-
-        expect(melodyBuffer.length, totalSamples);
-        final hasSignal = melodyBuffer.any((s) => s.abs() > 100.0);
-        expect(hasSignal, isTrue);
-
-        // Muestra de referencia del sintetizador aditivo legacy para A4.
-        // El índice 1000 queda en sustain, fuera del ataque de 15 ms.
-        expect(melodyBuffer[1000], closeTo(-3796.7035932194103, 1e-8));
-      },
-    );
-
     test('synthesizeMetronomeSamples creates percussive woodblock peaks', () {
       const sampleRate = 44100;
       final totalSamples = (4.0 * sampleRate).round();
@@ -233,8 +210,13 @@ void main() {
           recordedPcmBytes: Uint8List(1000), // Simulación de toma grabada
         );
 
-        // Master + 3 stems de consola (voice, piano, guitar) + Metronome + RecordedTake + MIDI = 7
-        expect(bundle.files.length, 7);
+        // Sin paquete, solo la primera pista tiene notas:
+        // Master + voice + Metronome + RecordedTake + MIDI = 5
+        expect(bundle.files.length, 5);
+        expect(bundle.tracksWithoutNotes, [
+          'Piano Acompañante',
+          'Guitarras / Vientos',
+        ]);
         // Revisar nombres
         final fileNames = bundle.files.map((f) => f.fileName).toList();
         expect(
@@ -242,8 +224,14 @@ void main() {
           isTrue,
         );
         expect(fileNames.any((name) => name.startsWith('stem_01_')), isTrue);
-        expect(fileNames.any((name) => name.startsWith('stem_02_')), isTrue);
-        expect(fileNames.any((name) => name.startsWith('stem_03_')), isTrue);
+        expect(
+          fileNames.any((name) => name.startsWith('stem_02_piano')),
+          isFalse,
+        );
+        expect(
+          fileNames.any((name) => name.startsWith('stem_03_guitar')),
+          isFalse,
+        );
         expect(
           fileNames.any((name) => name.contains('metronome_click.wav')),
           isTrue,
@@ -255,6 +243,40 @@ void main() {
         expect(fileNames.any((name) => name.endsWith('.mid')), isTrue);
       },
     );
+
+    test('file numbers go on after the last track, wherever the take is', () {
+      AudioTrack track(String id, {int? staff}) => AudioTrack(
+        id: id,
+        title: id,
+        instrumentIcon: 'music_note',
+        scoreStaff: staff,
+      );
+      final bundle = synthesizer.exportStemsAndMidi(
+        score: score,
+        mixerConsole: MixerConsoleEntity(
+          metronomeTrack: mixer.metronomeTrack,
+          stems: [
+            track('piano', staff: 2),
+            track('recorded_take'),
+            track('voice', staff: 1),
+          ],
+        ),
+        bpm: 120,
+        trackTitle: 'T',
+        config: const StemExportConfig(
+          includeMasterMixdown: false,
+          includeMidiFile: false,
+          includeRecordedTake: true,
+        ),
+        recordedPcmBytes: Uint8List(1000),
+      );
+
+      expect(bundle.files.map((f) => f.fileName), [
+        'stem_03_voice.wav',
+        'stem_04_metronome_click.wav',
+        'stem_05_user_recorded_take.wav',
+      ]);
+    });
 
     test('exportStemsAndMidi respects selective config options', () {
       final bundle = synthesizer.exportStemsAndMidi(

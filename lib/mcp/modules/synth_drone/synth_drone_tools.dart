@@ -202,7 +202,7 @@ class SynthDroneMcpTools {
       McpToolDefinition(
         name: 'tunner_export_stems_and_midi',
         description:
-            'Synthesizes individual audio stems, stereo master mixdown WAV, and Standard MIDI File (SMF) for a score and persists them inside the workspace.',
+            'Synthesizes individual audio stems, stereo master mixdown WAV, and Standard MIDI File (SMF) for a score and persists them inside the workspace. Without scoreJson or fullScoreJson it exports the tracks of the active song, each with its own notes; with scoreJson it exports a single track. Tracks with no notes are not exported and are listed in tracksWithoutNotes.',
         inputSchema: {
           'type': 'object',
           'required': ['bpm', 'trackTitle'],

@@ -208,31 +208,63 @@ void main() {
       'StemAudioSynthesizer respeta includeMelodyTrack, includeAccompanimentTrack y a4Ref',
       () {
         const synth = StemAudioSynthesizer();
-        final mixer = MixerConsoleEntity.defaultSetup();
+        const mixer = MixerConsoleEntity(
+          metronomeTrack: AudioTrack(
+            id: 'metronome',
+            title: 'Metrónomo',
+            instrumentIcon: 'timer',
+          ),
+          stems: [
+            AudioTrack(
+              id: 'voice',
+              title: 'Voz',
+              instrumentIcon: 'mic',
+              scoreStaff: 1,
+            ),
+            AudioTrack(
+              id: 'piano',
+              title: 'Piano',
+              instrumentIcon: 'piano',
+              scoreStaff: 2,
+            ),
+          ],
+        );
+        final twoStaves = score.copyWith(
+          staffCount: 2,
+          measures: [
+            for (final m in score.measures)
+              m.copyWith(
+                notes: [
+                  ...m.notes,
+                  for (final n in m.notes) n.copyWith(staff: 2),
+                ],
+              ),
+          ],
+        );
 
-        final bundleWithoutMelody = synth.exportStemsAndMidi(
-          score: score,
+        ExportBundleResult export({
+          required bool melody,
+          required bool accompaniment,
+        }) => synth.exportStemsAndMidi(
+          score: twoStaves,
           mixerConsole: mixer,
           bpm: 120,
           trackTitle: 'Sin Melodia',
-          config: const StemExportConfig(
+          config: StemExportConfig(
             includeMasterMixdown: false,
             includeIndividualStems: true,
             includeMidiFile: false,
-            includeMelodyTrack: false,
-            includeAccompanimentTrack: false,
+            includeMelodyTrack: melody,
+            includeAccompanimentTrack: accompaniment,
             includeMetronomeTrack: false,
           ),
           a4Ref: 415.0,
         );
 
-        // En defaultSetup hay 3 stems: [0]=melody, [1]=accompaniment, [2]=extra track.
-        // Al deshabilitar melody y accompaniment solo debe exportarse el 3er stem.
-        expect(bundleWithoutMelody.files.length, equals(1));
-        expect(
-          bundleWithoutMelody.files.first.fileName,
-          startsWith('stem_03_'),
-        );
+        // La primera pista es la melodía; todas las demás, acompañamiento.
+        final withoutMelody = export(melody: false, accompaniment: true);
+        expect(withoutMelody.files.single.fileName, startsWith('stem_02_'));
+        expect(export(melody: false, accompaniment: false).files, isEmpty);
       },
     );
   });

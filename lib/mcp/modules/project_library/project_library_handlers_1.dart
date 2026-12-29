@@ -411,7 +411,21 @@ class ProjectLibraryMcpHandlers1 {
 
     if (mergeStems && package.stemScores.isNotEmpty) {
       final mergedScore = SongDecomposerService.mergeStemsIntoScore(package);
-      package = package.copyWith(score: mergedScore);
+      // Mismo orden en que mergeStemsIntoScore numera los pentagramas.
+      final staffIds = <String>{
+        for (final track in package.tracks)
+          if (package.stemScores.containsKey(track.id)) track.id,
+        ...package.stemScores.keys,
+      }.toList();
+      package = package.copyWith(
+        score: mergedScore,
+        tracks: [
+          for (final track in package.tracks)
+            staffIds.contains(track.id)
+                ? track.copyWith(scoreStaff: staffIds.indexOf(track.id) + 1)
+                : track,
+        ],
+      );
     }
 
     ctx.activeSongPackage = package;
