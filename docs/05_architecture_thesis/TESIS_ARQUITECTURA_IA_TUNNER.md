@@ -262,11 +262,13 @@ Uno de los mayores cuellos de botella en el desarrollo asistido por IA es la eje
 
 ### 6.2 Ingenieria de Velocidad en CI: Sharding Paralelo 4x (~5 min)
 
-A medida que la suite supero los 400 archivos de prueba y los 3,650 casos, la ejecucion monolitica en CI degradaba el ciclo de retroalimentacion de los agentes. `.github/workflows/ci.yml` resuelve este problema mediante una topologia DAG en tres etapas:
+A medida que la suite supero los 400 archivos de prueba y los 3,650 casos, la ejecucion monolitica en CI degradaba el ciclo de retroalimentacion de los agentes. `.github/workflows/ci.yml` resuelve este problema mediante una topologia DAG de cinco trabajos:
 
 1. **`prep-native-dsp`:** Compila una sola vez `build/native/libtunner_dsp.so` con `clang`/`cmake`/`ninja` y cachea el artefacto por hash de `native/**` y `scripts/build_native_dsp.sh`.
 2. **`test-shard` (Matriz Paralela `4x`, `shard: [0, 1, 2, 3]`):** Descarga la libreria nativa precompilada, particiona deterministicamente todos los archivos `*_test.dart` mediante `awk '(NR - 1) % 4 == idx'` y ejecuta `flutter test --coverage --no-pub` en cuatro runners simultaneos, reduciendo el tiempo total de validacion a aproximadamente **5 minutos**.
-3. **`ci-quality-gate`:** Verifica formato estricto (`dart format --output=none --set-exit-if-changed`) sobre el diff del PR, ejecuta `flutter analyze --no-fatal-infos` (exigiendo 0 errores y 0 advertencias), fusiona los cuatro reportes `lcov.info` en un unico perfil de cobertura consolidado y valida el umbral minimo del **70%** mediante `scripts/check_coverage_threshold.dart`.
+3. **`static-quality`:** Arranca a la vez que `prep-native-dsp`, sin esperar a las pruebas. Comprueba el limite de 700 lineas en los archivos cambiados, el formato estricto (`dart format --output=none --set-exit-if-changed`) sobre el diff del PR, el analisis `flutter analyze --fatal-infos` y los guiones de version, NDK y firma. Un fallo en una comprobacion no impide ver las demas.
+4. **`coverage`:** Espera a los cuatro grupos de pruebas, fusiona sus reportes `lcov.info` en un unico perfil y valida el umbral minimo del **70%** mediante `scripts/check_coverage_threshold.dart`.
+5. **`ci-quality-gate`:** Resume los tres anteriores bajo el nombre `Flutter Analyze, Test & Coverage`. Se ejecuta siempre (`if: always()`) y solo queda en verde si los tres terminan bien, porque GitHub da por correcto un trabajo omitido.
 
 ---
 
