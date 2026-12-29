@@ -15,3 +15,8 @@ La auditoría visual del creador sobre la build v1.0 en Linux detectó que la pa
 ## Consecuencias
 - **Positivas:** Identidad visual sobria y profesional en toda la shell; transición cero-fricción desde PNG optimizados a SVG conforme el creador entregue los assets; compatibilidad total con los 4 temas de `StudioDesignTokens`.
 - **Negativas / Trade-offs:** Mientras no existan los archivos físicos en `assets/icons/png/`, `StudioIcon` mostrará el `IconData` de respaldo; se requiere declarar `assets/icons/png/` en `pubspec.yaml`.
+
+## Enmienda del 27 de diciembre de 2026 ([#1530](https://github.com/Nicolas11Leon/Tunner/issues/1530))
+- El catálogo pasa de 44 a 48 identificadores: se añaden `uiClose`, `uiRefresh`, `uiError` y `uiWarning`. Faltaban esos cuatro significados y los módulos los pintaban con `Icons.*`. Aún no tienen PNG, así que `StudioIcon` dibuja su `IconData` de respaldo.
+- `uiCloseConfirm` no sustituye al aspa de cerrar: dibuja una marca de verificación y un aspa juntas, y a 18 píxeles su contraste no llega a 2 a 1, cuando el mínimo es 3 a 1.
+- `StudioIcon` no se anuncia a los lectores de pantalla, igual que un `Icon` sin etiqueta. El nombre accesible lo pone el control que lo contiene.

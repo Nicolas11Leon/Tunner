@@ -21,6 +21,9 @@ typedef StudioSvgBuilder =
 ///    el asset existe en la caché de manifiesto ([hasBundledPng]).
 /// 3. Fallback directo al [IconData] canónico mientras el asset no exista,
 ///    evitando cargas fallidas asíncronas de [Image.asset].
+///
+/// Igual que un [Icon] sin etiqueta, no se anuncia a los lectores de pantalla:
+/// el nombre accesible lo pone el control que lo contiene.
 class StudioIcon extends StatelessWidget {
   final StudioIconId id;
   final double size;
@@ -216,7 +219,14 @@ class StudioIcon extends StatelessWidget {
       case StudioIconId.uiAddRemove:
         return Icons.add;
       case StudioIconId.uiCloseConfirm:
+      case StudioIconId.uiClose:
         return Icons.close;
+      case StudioIconId.uiRefresh:
+        return Icons.refresh_rounded;
+      case StudioIconId.uiError:
+        return Icons.error_outline_rounded;
+      case StudioIconId.uiWarning:
+        return Icons.warning_amber_rounded;
     }
   }
 
@@ -267,6 +277,7 @@ class StudioIcon extends StatelessWidget {
       height: size,
       child: Image.asset(
         resolvedAssetPath,
+        excludeFromSemantics: true,
         width: size,
         height: size,
         fit: BoxFit.contain,
@@ -275,6 +286,7 @@ class StudioIcon extends StatelessWidget {
         colorBlendMode: tintCustomAsset ? BlendMode.srcIn : null,
         errorBuilder: (context, error, stackTrace) => Image.asset(
           spec.pngAssetPath,
+          excludeFromSemantics: true,
           width: size,
           height: size,
           fit: BoxFit.contain,

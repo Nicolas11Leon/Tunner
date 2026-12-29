@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunner/core/design_system/studio_design_system.dart';
 import 'package:tunner/core/file_system/domain/i_platform_file_gateway.dart';
@@ -8,6 +9,8 @@ import 'package:tunner/features/audio_synthesizer/domain/sf2/i_soundfont_synthes
 import 'package:tunner/features/audio_synthesizer/domain/sf2/sf2_models.dart';
 import 'package:tunner/features/audio_synthesizer/domain/sf2/tunner_acoustic_soundfont_bank.dart';
 import 'package:tunner/features/audio_synthesizer/presentation/instrument_soundfont_selector_modal.dart';
+
+import '../../helpers/icon_accessibility.dart';
 
 class _Fake128PresetSynthService implements ISoundFontSynthesizerService {
   _Fake128PresetSynthService({
@@ -222,6 +225,68 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    for (final tokens in const [
+      StudioDesignTokens.studioOledMonochrome,
+      StudioDesignTokens.studioLight,
+    ]) {
+      testWidgets(
+        'search icons are readable, named and reachable by keyboard in ${tokens.id} (#1530)',
+        (tester) async {
+          final semantics = tester.ensureSemantics();
+          await openModalAt800x600(
+            tester,
+            synthService: _Fake128PresetSynthService(),
+            tokens: tokens,
+          );
+          final field = find.byKey(const Key('sf2_preset_search_field'));
+          await tester.enterText(field, 'Violin');
+          await tester.pump();
+          await loadRealIcons(tester);
+
+          final clearButton = find.byKey(
+            const Key('sf2_preset_search_clear_btn'),
+          );
+          final clearIcon = find.descendant(
+            of: clearButton,
+            matching: find.byType(StudioIcon),
+          );
+          final searchIcon = find.descendant(
+            of: field,
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is StudioIcon && widget.id == StudioIconId.uiSearch,
+            ),
+          );
+
+          for (final icon in [searchIcon, clearIcon]) {
+            expect(tester.getSize(icon), const Size.square(18));
+            expect(
+              await paintedIconContrast(tester, icon),
+              greaterThanOrEqualTo(minimumIconContrast),
+            );
+          }
+          expect(
+            tester.getSemantics(clearButton),
+            isSemantics(
+              tooltip: 'Limpiar búsqueda',
+              isButton: true,
+              isEnabled: true,
+              isFocusable: true,
+              hasTapAction: true,
+            ),
+          );
+          expect(unnamedImages(tester), isEmpty);
+
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.pump();
+          expect(clearButton, findsNothing);
+          expect(find.text('Acoustic Grand Piano'), findsOneWidget);
+          semantics.dispose();
+        },
+      );
+    }
 
     testWidgets(
       'displays persistent active bank pill and confirms before resetting bank',

@@ -313,10 +313,11 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.error_outline_rounded,
+                  StudioIcon(
+                    StudioIconId.uiError,
                     color: palette.errorPitchColor,
                     size: 18,
+                    tintCustomAsset: true,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -337,10 +338,11 @@ class PracticeRecordingPlayerModal extends StatelessWidget {
                       minWidth: 28,
                       minHeight: 28,
                     ),
-                    icon: Icon(
-                      Icons.close_rounded,
+                    icon: StudioIcon(
+                      StudioIconId.uiClose,
                       color: palette.errorPitchColor,
                       size: 16,
+                      tintCustomAsset: true,
                     ),
                     onPressed: vm.clearPlaybackError,
                   ),

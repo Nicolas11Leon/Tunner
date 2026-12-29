@@ -6,6 +6,8 @@ import 'package:tunner/core/music_domain/song_package_entity.dart';
 import 'package:tunner/features/universal_importer/domain/parsed_score_result_entity.dart';
 import 'package:tunner/features/universal_importer/presentation/omr_review_dialog.dart';
 
+import '../../helpers/icon_accessibility.dart';
+
 ParsedScoreResult _buildOmrFixture({List<String> warnings = const []}) {
   return ParsedScoreResult(
     package: SongPackage(
@@ -215,6 +217,54 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  for (final tokens in const [
+    StudioDesignTokens.studioOledMonochrome,
+    StudioDesignTokens.studioLight,
+  ]) {
+    testWidgets(
+      'warning icon is readable and its text names it in ${tokens.id} (#1530)',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        final themeController = StudioThemeController(initialTokens: tokens);
+        addTearDown(themeController.dispose);
+        await tester.pumpWidget(
+          StudioThemeScope(
+            controller: themeController,
+            child: MaterialApp(
+              home: Scaffold(
+                body: OmrReviewDialog(
+                  result: _buildOmrFixture(warnings: const ['Clave dudosa']),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await loadRealIcons(tester);
+
+        final banner = find.byKey(const Key('omr_warnings_banner'));
+        final icon = find.descendant(
+          of: banner,
+          matching: find.byType(StudioIcon),
+        );
+        expect(tester.widget<StudioIcon>(icon).id, StudioIconId.uiWarning);
+        expect(
+          await paintedIconContrast(tester, icon),
+          greaterThanOrEqualTo(minimumIconContrast),
+        );
+        expect(
+          find.descendant(
+            of: banner,
+            matching: find.textContaining('dvertencia'),
+          ),
+          findsWidgets,
+        );
+        expect(unnamedImages(tester), isEmpty);
+        semantics.dispose();
+      },
+    );
+  }
 
   testWidgets('canceling review dialog returns null without mutating source', (
     tester,

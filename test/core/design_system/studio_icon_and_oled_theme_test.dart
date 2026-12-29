@@ -7,15 +7,17 @@ import 'package:tunner/core/design_system/studio_theme_provider.dart';
 import 'package:tunner/features/navigation/presentation/home_dashboard_screen.dart';
 import 'package:tunner/features/tuner_viewmodel.dart';
 
+import '../../helpers/icon_accessibility.dart';
+
 void main() {
   group('UC-174: OLED Monochrome Theme & Progressive StudioIcon System', () {
     test(
-      'StudioIconCatalog exposes 44 unique canonical IDs and asset paths',
+      'StudioIconCatalog exposes 48 unique canonical IDs and asset paths',
       () {
         final specs = StudioIconCatalog.allSpecs;
-        expect(specs.length, 44);
+        expect(specs.length, 48);
         final keys = specs.map((s) => s.id.assetKey).toSet();
-        expect(keys.length, 44);
+        expect(keys.length, 48);
         expect(
           StudioIconCatalog.specFor(StudioIconId.moduleTuner).pngAssetPath,
           'assets/icons/png/module_tuner.png',
@@ -62,6 +64,26 @@ void main() {
         expect(find.byIcon(Icons.piano), findsOneWidget);
       },
     );
+
+    testWidgets('StudioIcon adds no unnamed image for screen readers (#1530)', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Wrap(
+              children: [for (final id in StudioIconId.values) StudioIcon(id)],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(Image), findsAtLeastNWidgets(38));
+      expect(unnamedImages(tester), isEmpty);
+      semantics.dispose();
+    });
 
     testWidgets(
       'HomeDashboardScreen renders Pro OLED hub with preserved keys',

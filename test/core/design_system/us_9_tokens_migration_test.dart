@@ -130,6 +130,8 @@ void main() {
           'lib/features/vocal_autotune/presentation/vocal_autotune_modal.dart',
           'lib/features/customization/presentation/theme_customization_modal.dart',
           'lib/features/audio_synthesizer/presentation/instrument_soundfont_selector_modal.dart',
+          'lib/features/practice_recorder/presentation/practice_recording_player_modal.dart',
+          'lib/features/universal_importer/presentation/omr_review_dialog.dart',
           'lib/features/practice_evaluator/presentation/practice_report_modal.dart',
           'lib/features/guided_lessons/presentation/guided_lessons_modal.dart',
         ];

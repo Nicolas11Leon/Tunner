@@ -22,6 +22,7 @@ import 'package:tunner/features/practice_recorder/presentation/practice_recorder
 import 'package:tunner/features/tuner/domain/i_pitch_detector_service.dart';
 import 'package:tunner/features/tuner_viewmodel.dart';
 
+import '../../helpers/icon_accessibility.dart';
 import 'mock_recorder_services.dart';
 
 class _FakeRecordPlugin extends Fake implements AudioRecorder {
@@ -155,6 +156,13 @@ Widget _wrapDock(
     ),
   );
 }
+
+Finder _iconIn(Finder parent, StudioIconId id) => find.descendant(
+  of: parent,
+  matching: find.byWidgetPredicate(
+    (widget) => widget is StudioIcon && widget.id == id,
+  ),
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -413,6 +421,78 @@ void main() {
         await tester.pump();
       },
     );
+
+    for (final tokens in const [
+      StudioDesignTokens.studioOledMonochrome,
+      StudioDesignTokens.studioLight,
+    ]) {
+      testWidgets(
+        'error banner icons are readable and the retry button works by keyboard in ${tokens.id} (#1530)',
+        (tester) async {
+          final semantics = tester.ensureSemantics();
+          final recorder = _FailingRecorderService(
+            errorOnStart: const MicrophonePermissionDeniedException(),
+          );
+          final vm = TunerViewModel(
+            pitchService: _NoOpPitchService(),
+            metronomeService: _NoOpMetronomeService(),
+            evaluatorService: const PracticeEvaluatorService(),
+            transpositionService: const InstrumentTranspositionService(),
+            recorderService: recorder,
+            playbackService: MockAudioPlaybackService(),
+            persistenceService: MemoryPersistenceService(),
+            recordingPathProvider: () async => '/tmp/ux037_icons.wav',
+            seedDefaults: false,
+          );
+          addTearDown(() {
+            vm.dispose();
+            recorder.dispose();
+          });
+          await tester.pumpWidget(_wrapDock(vm, tokens: tokens));
+          await tester.pump();
+          await tester.tap(find.byKey(const Key('practice_record_button')));
+          await tester.pumpAndSettle();
+          await loadRealIcons(tester);
+
+          final banner = find.byKey(
+            const Key('practice_recorder_error_banner'),
+          );
+          for (final id in [StudioIconId.uiError, StudioIconId.uiRefresh]) {
+            expect(
+              await paintedIconContrast(tester, _iconIn(banner, id)),
+              greaterThanOrEqualTo(minimumIconContrast),
+              reason: id.assetKey,
+            );
+          }
+          final retry = find.byKey(
+            const Key('practice_recorder_error_retry_btn'),
+          );
+          expect(
+            tester.getSemantics(retry),
+            isSemantics(
+              label: 'Reintentar',
+              isButton: true,
+              isEnabled: true,
+              isFocusable: true,
+              hasTapAction: true,
+            ),
+          );
+          expect(unnamedImages(tester), isEmpty);
+
+          final attempts = recorder.startCalls;
+          Focus.of(
+            tester.element(
+              find.descendant(of: retry, matching: find.byType(Text)),
+            ),
+          ).requestFocus();
+          await tester.pump();
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.pumpAndSettle();
+          expect(recorder.startCalls, attempts + 1);
+          semantics.dispose();
+        },
+      );
+    }
 
     testWidgets(
       'PracticeRecorderDock error banner renders without overflow at 320px width in Light Mode',

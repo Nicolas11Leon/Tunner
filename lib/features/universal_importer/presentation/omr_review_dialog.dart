@@ -180,10 +180,11 @@ class _OmrReviewDialogState extends State<OmrReviewDialog> {
         children: [
           Row(
             children: [
-              Icon(
-                Icons.warning_amber_rounded,
+              StudioIcon(
+                StudioIconId.uiWarning,
                 size: 18,
                 color: tokens.accentWarning,
+                tintCustomAsset: true,
               ),
               const SizedBox(width: 6),
               Text(
