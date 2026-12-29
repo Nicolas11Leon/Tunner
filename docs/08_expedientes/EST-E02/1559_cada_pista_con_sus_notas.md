@@ -6,7 +6,7 @@
 - **Épica, fase y carril:** [EST-E02 (#1537)](https://github.com/Nicolas11Leon/Tunner/issues/1537) · EST Fase 0 · Carril Producción
 - **Tipo:** Fallo
 - **Estado:** Pruebas
-- **PR:** pendiente
+- **PR:** [#1647](https://github.com/Nicolas11Leon/Tunner/pull/1647)
 - **ADR y casos de uso relacionados:** [ADR-0366](../../04_adrs/0366_cada_pista_exportada_lleva_sus_notas.md) (nuevo), [UC-36](../../02_use_cases/36_uc_audio_stem_export_and_midi_synthesis.md) y [UC-156](../../02_use_cases/156_uc_score_playback_coordinator_polyphonic_stems_and_stereo_export.md)
 
 ---
