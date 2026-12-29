@@ -86,55 +86,45 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('Tuner starts capture, displays PCM pitch and stops', (
+  testWidgets('Tuner captures, shows the pitch and stops in the initial mode', (
     tester,
   ) async {
-    _sizeDesktop(tester);
-    final input = _ManualPcmInput();
-    final detector = PitchDetectorService(inputEngine: input);
-    final model = TunerViewModel(
-      pitchService: detector,
-      persistenceService: MemoryPersistenceService(),
+    final (model, input) = await _openTuner(tester);
+    expect(model.isEssentialMode, isTrue, reason: 'La app arranca en Simple');
+    expect(
+      find.byKey(const Key('pro_persistent_mic_toggle_btn')),
+      findsNothing,
     );
-    addTearDown(input.dispose);
-    addTearDown(detector.dispose);
-    addTearDown(model.dispose);
-    await model.isInitialized;
 
-    await tester.pumpWidget(
-      ChangeNotifierProvider.value(
-        value: model,
-        child: const MaterialApp(home: TunerScreen()),
-      ),
-    );
-    final microphone = find.byKey(const Key('pro_persistent_mic_toggle_btn'));
-    final readout = find.descendant(
-      of: find.byKey(const Key('melodyne_blob_live_readout_badge')),
-      matching: find.byType(Text),
-    );
-    expect(input.isCapturing, isFalse);
-    await _tap(tester, microphone);
-    await _pumpUntil(tester, () => model.isRecording, 'captura iniciada');
-    expect(input.isCapturing, isTrue);
-    input.emitConcertA();
-
-    await _pumpUntil(
+    await _captureConcertA(
       tester,
-      () => readout.evaluate().any(
-        (element) =>
-            (element.widget as Text).data?.contains('440.0 Hz') ?? false,
-      ),
-      'lectura de La4 a 440.0 Hz',
+      model,
+      input,
+      microphone: find.byKey(const Key('essential_mic_toggle_btn')),
+      reading: [
+        find.text('La4'),
+        find.text('440.0 Hz'),
+        find.textContaining('AFINADO'),
+      ],
+      idle: find.text('ESPERANDO AUDIO'),
     );
-    expect(tester.widget<Text>(readout).data, contains('La4'));
-    expect(tester.widget<Text>(readout).data, contains('+0.0 ct'));
+  });
 
-    await _tap(tester, microphone);
-    await _pumpUntil(tester, () => !model.isRecording, 'captura detenida');
-    expect(input.isCapturing, isFalse);
-    expect(model.frequency, 0);
-    expect(find.textContaining('440.0 Hz').hitTestable(), findsNothing);
-    await tester.pumpWidget(const SizedBox.shrink());
+  testWidgets('Tuner captures, shows the pitch and stops in Pro mode', (
+    tester,
+  ) async {
+    final (model, input) = await _openTuner(tester);
+    await _tap(tester, find.byKey(const Key('toggle_pro_mode_btn')));
+    expect(model.isEssentialMode, isFalse, reason: 'El botón pasa a Pro');
+
+    await _captureConcertA(
+      tester,
+      model,
+      input,
+      microphone: find.byKey(const Key('pro_persistent_mic_toggle_btn')),
+      reading: [find.text('La4 · 440.0 Hz · +0.0 ct'), find.text('AFINADO')],
+      idle: find.text('EN ESPERA'),
+    );
   });
 
   testWidgets('Score imports MusicXML, edits a note and undoes the edit', (
@@ -229,6 +219,74 @@ void main() {
   });
 }
 
+/// Abre el afinador como lo ve quien no ha guardado ningún ajuste.
+Future<(TunerViewModel, _ManualPcmInput)> _openTuner(
+  WidgetTester tester,
+) async {
+  _sizeDesktop(tester);
+  final input = _ManualPcmInput();
+  final detector = PitchDetectorService(inputEngine: input);
+  final model = TunerViewModel(
+    pitchService: detector,
+    persistenceService: MemoryPersistenceService(),
+  );
+  addTearDown(input.dispose);
+  addTearDown(detector.dispose);
+  addTearDown(model.dispose);
+  await model.isInitialized;
+
+  await tester.pumpWidget(
+    ChangeNotifierProvider.value(
+      value: model,
+      child: const MaterialApp(home: TunerScreen()),
+    ),
+  );
+  return (model, input);
+}
+
+/// Pulsa [microphone], entrega un La4 al motor de captura, espera [reading],
+/// vuelve a pulsar y comprueba que la pantalla vuelve a [idle].
+Future<void> _captureConcertA(
+  WidgetTester tester,
+  TunerViewModel model,
+  _ManualPcmInput input, {
+  required Finder microphone,
+  required List<Finder> reading,
+  required Finder idle,
+}) async {
+  bool visible(Finder text) => text.hitTestable().evaluate().isNotEmpty;
+  void expectNoReading(String reason) {
+    expect(visible(idle), isTrue, reason: reason);
+    expect(find.textContaining('440.0 Hz'), findsNothing, reason: reason);
+  }
+
+  expectNoReading('Sin escuchar no hay lectura');
+  expect(input.calls, isEmpty);
+
+  await _tap(tester, microphone);
+  await _pumpUntil(tester, () => model.isRecording, 'captura iniciada');
+  expect(input.calls, ['start'], reason: 'El botón llega al motor de captura');
+  expectNoReading('Sin sonido no hay lectura');
+
+  // La nota sigue sonando hasta que se lee, como con un micrófono. El detector
+  // descarta los bloques que esperan más de 45 ms, así que uno solo no basta.
+  await _pumpUntil(tester, () {
+    input.emitConcertA();
+    return reading.every(visible);
+  }, 'lectura de La4 a 440.0 Hz');
+
+  await _tap(tester, microphone);
+  await _pumpUntil(
+    tester,
+    () => !model.isRecording && visible(idle),
+    'captura detenida y lectura borrada',
+  );
+  expect(input.calls, ['start', 'stop'], reason: 'El motor de captura se para');
+  expect(model.frequency, 0);
+  expectNoReading('La lectura desaparece al parar');
+  await tester.pumpWidget(const SizedBox.shrink());
+}
+
 void _sizeDesktop(WidgetTester tester) {
   tester.view.physicalSize = const Size(1280, 1200);
   tester.view.devicePixelRatio = 1;
@@ -261,6 +319,10 @@ Future<void> _pumpUntil(
 class _ManualPcmInput implements IStudioAudioInputEngine {
   final _frames = StreamController<AudioPcmFrame>.broadcast();
 
+  /// Órdenes que han llegado al motor de captura.
+  final calls = <String>[];
+  int _emittedSamples = 0;
+
   @override
   bool isCapturing = false;
 
@@ -291,29 +353,34 @@ class _ManualPcmInput implements IStudioAudioInputEngine {
     int bufferSize = 1024,
   }) async {
     effectiveSampleRate = sampleRate;
+    calls.add('start');
     isCapturing = true;
   }
 
   @override
   Future<void> stopCapture() async {
+    calls.add('stop');
     isCapturing = false;
   }
 
+  /// Entrega el siguiente tramo de un La4 continuo.
   void emitConcertA() {
-    // 8192 muestras cubren la ventana de análisis y varios saltos del detector.
-    const sampleCount = 8192;
+    // Unos 46 ms de sonido por cada espera de 25 ms de la prueba.
+    const sampleCount = 2048;
     const frequencyHz = 440.0;
     const amplitude = 0.5;
     final bytes = Uint8List(sampleCount * 2);
     final data = ByteData.sublistView(bytes);
     for (var i = 0; i < sampleCount; i++) {
-      final phase = 2 * math.pi * frequencyHz * i / effectiveSampleRate;
+      final time = (_emittedSamples + i) / effectiveSampleRate;
+      final phase = 2 * math.pi * frequencyHz * time;
       data.setInt16(
         i * 2,
         (amplitude * math.sin(phase) * 32767).round(),
         Endian.little,
       );
     }
+    _emittedSamples += sampleCount;
     _frames.add(
       AudioPcmFrame.fromPcm16Bytes(
         bytes: bytes,

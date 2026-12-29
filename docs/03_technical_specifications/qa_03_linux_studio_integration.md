@@ -6,7 +6,7 @@
 - **Título Oficial:** Cobertura de los flujos de estudio bajo Xvfb
 - **Estado:** Review
 - **Fecha de Creación:** 2026-12-11
-- **Última Modificación:** 2026-12-11
+- **Última Modificación:** 2026-12-27
 - **Fase Asociada:** Global
 - **Autor / Revisor Principal:** Equipo Tunner
 
@@ -21,7 +21,7 @@ El trabajo existente comprueba el arranque y la conversión de partituras, pero 
 ## 3. Especificación Funcional Detallada
 
 - **REQ-01:** Reproducir ambos decks, mover el crossfader a los extremos y pausar. Comprobar el transporte y las ganancias en el reproductor en memoria.
-- **REQ-02:** Activar captura desde el afinador, alimentar PCM y comprobar `La4` y `440.0 Hz` en pantalla. Desactivar captura y comprobar que desaparezca la lectura.
+- **REQ-02:** Activar captura desde el afinador, alimentar PCM y comprobar `La4` y `440.0 Hz` en pantalla. Desactivar captura y comprobar que desaparezca la lectura. Hay un escenario por modo: el inicial, Simple, sin tocar ningún ajuste, y Pro, elegido con el botón de la barra superior. En los dos se comprueba que el botón arranca y para el puerto de captura.
 - **REQ-03:** Seleccionar una partitura MusicXML, comprobar el resultado, cambiar una nota desde el editor y deshacer. Verificar que se recuperen la nota y la duración originales.
 
 Si no aparece el resultado de un flujo asíncrono dentro de su plazo de prueba, el escenario falla con el nombre del estado que esperaba. Se comprueba el cese de la captura y del transporte por sus controles.
@@ -32,7 +32,7 @@ La aplicación conserva sus entidades y puertos. Los escenarios montan los widge
 
 ## 5. Criterios de Rendimiento y Benchmarking
 
-Las esperas limitan cuánto tarda un fallo de integración en aparecer. No miden latencia real de micrófono, CPU, FPS ni rendimiento del dispositivo de audio.
+Las esperas limitan cuánto tarda un fallo de integración en aparecer. No miden latencia real de micrófono, CPU, FPS ni rendimiento del dispositivo de audio. Tampoco comprueban el micrófono físico: la entrada es una senoide calculada.
 
 ## 6. Plan de Pruebas y Validación
 
