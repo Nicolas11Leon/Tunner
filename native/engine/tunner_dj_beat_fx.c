@@ -16,6 +16,7 @@ static float _beat_fx_read_frac(const float* buf, double pos) {
 static void _beat_fx_reset_states(TunnerDjBeatFx* fx) {
     fx->echo_lp_l = 0.0f;
     fx->echo_lp_r = 0.0f;
+    fx->echo_tap.current = 0u;
     fx->lfo_phase = 0.0;
     fx->phaser_fb_l = 0.0f;
     fx->phaser_fb_r = 0.0f;
@@ -54,6 +55,7 @@ TUNNER_FX_EXPORT void tunner_dj_beat_fx_init(
     fx->param = 0.45f;
     fx->gate_env = 1.0f;
     fx->brake_speed = 1.0f;
+    fx->echo_tap.fade_frames = tunner_fx_delay_fade_frames(fx->sample_rate);
     tunner_fx_ramp_init(&fx->wet_ramp, 0.0f);
 }
 
@@ -119,9 +121,12 @@ static void _process_echo(
     for (uint32_t i = 0u; i < frames; i++) {
         float dl = tunner_fx_sanitize_f(left[i]);
         float dr = tunner_fx_sanitize_f(right[i]);
-        uint32_t r_idx = (fx->write_idx - delay_samples) & TUNNER_BEAT_FX_DELAY_MASK;
-        float del_l = fx->delay_l[r_idx];
-        float del_r = fx->delay_r[r_idx];
+        float del_l;
+        float del_r;
+        tunner_fx_delay_tap_read(&fx->echo_tap, delay_samples,
+                                 fx->wet_ramp.current > 0.0f,
+                                 fx->delay_l, fx->delay_r, fx->write_idx,
+                                 TUNNER_BEAT_FX_DELAY_MASK, &del_l, &del_r);
 
         /* Amortiguacion paso-bajo en la realimentacion del eco */
         fx->echo_lp_l += 0.35f * (del_l - fx->echo_lp_l);

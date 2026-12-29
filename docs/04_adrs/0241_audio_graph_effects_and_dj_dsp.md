@@ -4,6 +4,7 @@
 - **Fecha:** `2026-12-02`
 - **Fase Asociada:** `Fase 4`
 - **Relacionado con:** `A2-US-4.8`, Issue `#348`, `A2-US-4.2` (`ADR 0237`)
+- **Completado por el ADR 0365:** [tempo, tono y efectos en los platos DJ](0365_tempo_tono_y_efectos_en_los_platos_dj.md)
 
 ## Contexto
 

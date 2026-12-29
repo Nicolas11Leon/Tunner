@@ -89,3 +89,16 @@ cc -std=c11 -D_GNU_SOURCE -O1 -Wall -Wextra -I"$engine_dir" \
   "$engine_dir/tests/dj_stems_isolation_test.c" "$engine_dir"/tunner_*.c \
   -lm -ldl -pthread -o "$probe_dir/dj_stems_isolation_test"
 "$probe_dir/dj_stems_isolation_test"
+# El motor se compila una vez para las tres pruebas de la cadena de tempo y tono.
+mkdir "$probe_dir/time_pitch"
+(cd "$probe_dir/time_pitch" && cc -std=c11 -D_GNU_SOURCE -O2 -I"$engine_dir" -c "$engine_dir"/tunner_*.c)
+for test in time_pitch_test time_pitch_dsp_test time_pitch_long_test; do
+  wraps=()
+  if [ "$test" = time_pitch_test ]; then
+    wraps=(-Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free,--wrap=pthread_mutex_lock)
+  fi
+  cc -std=c11 -D_GNU_SOURCE -O2 -Wall -Wextra -I"$engine_dir" \
+    "$engine_dir/tests/$test.c" "$probe_dir"/time_pitch/*.o ${wraps[@]+"${wraps[@]}"} \
+    -lm -ldl -pthread -o "$probe_dir/$test"
+  "$probe_dir/$test"
+done

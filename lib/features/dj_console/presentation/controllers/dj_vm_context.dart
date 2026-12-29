@@ -324,7 +324,8 @@ class DjVmContext {
   void initAudioEngine() {
     unawaited(deckAudioPlayer.loadDeckTrack('A'));
     unawaited(deckAudioPlayer.loadDeckTrack('B'));
-    syncAudioVolumes();
+    syncLoadedDeck('A');
+    syncLoadedDeck('B');
   }
 
   void syncAudioVolumes() {
@@ -346,6 +347,24 @@ class DjVmContext {
     final player = deckAudioPlayer;
     if (player is! IDjDeckAudioGraphFx) return;
     final id = normalizeDeckId(deckId);
+    final fx = id == 'A' ? fxA : fxB;
+
+    syncDeckEq(id);
+    unawaited(
+      player.setDeckFilter(
+        id,
+        fx.filterPosition,
+        bypassed: fx.isFilterBypassed,
+      ),
+    );
+    syncDeckTempoEffects(id);
+    unawaited(player.setDeckReverbSend(id, sendLevel: fx.reverbSend));
+  }
+
+  void syncDeckEq(String deckId) {
+    final player = deckAudioPlayer;
+    if (player is! IDjDeckAudioGraphFx) return;
+    final id = normalizeDeckId(deckId);
     final deck = id == 'A' ? deckA : deckB;
     final fx = id == 'A' ? fxA : fxB;
 
@@ -361,21 +380,21 @@ class DjVmContext {
         bypassed: fx.isEqBypassed,
       ),
     );
-    unawaited(
-      player.setDeckFilter(
-        id,
-        fx.filterPosition,
-        bypassed: fx.isFilterBypassed,
-      ),
-    );
+  }
+
+  /// Envía los efectos cuya duración depende del tempo: delay y Beat FX.
+  void syncDeckTempoEffects(String deckId) {
+    final player = deckAudioPlayer;
+    if (player is! IDjDeckAudioGraphFx) return;
+    final id = normalizeDeckId(deckId);
+    final deck = id == 'A' ? deckA : deckB;
+    final fx = id == 'A' ? fxA : fxB;
+
     unawaited(
       player.setDeckDelay(
         id,
         active: fx.isDelayActive,
-        delaySamples: fx.calculateDelaySamples(
-          bpm: deck.effectiveBpm,
-          sampleRate: audioProcessor.sampleRate,
-        ),
+        delaySeconds: fx.calculateDelaySeconds(bpm: deck.effectiveBpm),
         feedback: fx.delayFeedback,
         dryWet: fx.delayDryWet,
       ),
@@ -391,7 +410,21 @@ class DjVmContext {
         param: fx.beatFxParam,
       ),
     );
-    unawaited(player.setDeckReverbSend(id, sendLevel: fx.reverbSend));
+  }
+
+  /// Envía todo lo que la pantalla enseña de un plato recién cargado.
+  void syncLoadedDeck(String deckId) {
+    syncAudioVolumes();
+    _sendDeckTempo(deckId);
+    syncDeckEffects(deckId);
+  }
+
+  /// La mezcla automática mueve el tempo y los graves de los dos platos.
+  void syncAutomixDecks() {
+    for (final id in const ['A', 'B']) {
+      syncDeckPlaybackRate(id);
+      syncDeckEq(id);
+    }
   }
 
   DjDeckEntity get deckA => orchestrator.deckA;
@@ -484,10 +517,14 @@ class DjVmContext {
   }
 
   void syncDeckPlaybackRate(String deckId) {
+    _sendDeckTempo(deckId);
+    syncDeckTempoEffects(deckId);
+  }
+
+  /// Una sola orden de tempo: con grafo lleva también bloqueo y tonalidad.
+  void _sendDeckTempo(String deckId) {
     final id = normalizeDeckId(deckId);
     final deck = id == 'A' ? deckA : deckB;
-    final rate = deck.effectivePlaybackRate.clamp(0.5, 2.0);
-    unawaited(deckAudioPlayer.setDeckPlaybackRate(id, rate));
     final player = deckAudioPlayer;
     if (player is IDjDeckAudioGraphFx) {
       unawaited(
@@ -496,6 +533,13 @@ class DjVmContext {
           keyLock: deck.isKeyLockEnabled,
           tempoRatio: deck.pitchMultiplier.clamp(0.5, 2.0),
           pitchSemitones: deck.pitchSemitonesShift,
+        ),
+      );
+    } else {
+      unawaited(
+        player.setDeckPlaybackRate(
+          id,
+          deck.effectivePlaybackRate.clamp(0.5, 2.0),
         ),
       );
     }

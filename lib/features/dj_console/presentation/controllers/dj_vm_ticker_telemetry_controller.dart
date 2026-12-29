@@ -93,8 +93,10 @@ class DjVmTickerTelemetryController {
       if (_stepDeckTick('A')) changed = true;
       if (_stepDeckTick('B')) changed = true;
       if (ctx.orchestrator.automix.isActive) {
+        // El último paso, que apaga la mezcla, también pasa por aquí.
         ctx.orchestrator.advanceAutomix(33);
         ctx.syncAudioVolumes();
+        ctx.syncAutomixDecks();
         changed = true;
       }
 

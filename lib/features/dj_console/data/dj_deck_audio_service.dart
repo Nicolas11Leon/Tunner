@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:async';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
 import '../../../core/audio/domain/i_audio_transcoder_port.dart';
@@ -63,6 +64,13 @@ class DjDeckAudioService
   bool _streamingB = false;
   int _sampleRateA = 44100;
   int _sampleRateB = 44100;
+  // Lo elegido en cada plato: cambiar solo la velocidad no debe tocarlo.
+  bool _keyLockA = true;
+  bool _keyLockB = true;
+  int _semitonesA = 0;
+  int _semitonesB = 0;
+  // Último código de rechazo avisado por orden y plato.
+  final Map<String, int> _rejectedOrders = {};
 
   factory DjDeckAudioService({
     IStudioAudioEngine? audioEngine,
@@ -203,6 +211,23 @@ class DjDeckAudioService
 
   int _trackIndexFor(String deckId) =>
       deckId.toUpperCase() == 'B' ? _trackDeckB : _trackDeckA;
+
+  /// El motor rechaza una orden con un número negativo. La consola repite
+  /// órdenes en cada paso, así que el mismo rechazo se avisa una sola vez.
+  void _checkOrder(String order, String deckId, int result) {
+    final key = '$order/${deckId.toUpperCase()}';
+    if (result >= 0) {
+      _rejectedOrders.remove(key);
+      return;
+    }
+    if (_rejectedOrders[key] == result) return;
+    _rejectedOrders[key] = result;
+    _logger.warning(
+      'DjDeckAudioService',
+      'El motor rechazó la orden $order del deck ${deckId.toUpperCase()} '
+          '(código $result).',
+    );
+  }
 
   /// Permite ejecutar el análisis sin isolates en pruebas con FakeAsync.
   static bool runInIsolate = true;
@@ -372,10 +397,14 @@ class DjDeckAudioService
     final clamped = volume.clamp(0.0, 1.0);
     final g = _graphEngine;
     if (g != null && g.isNativeAvailable) {
-      g.setTrackGainDb(
-        _trackIndexFor(deckId),
-        DjFaderLaw.linearToDb(clamped),
-        rampMs: 5.0,
+      _checkOrder(
+        'gain',
+        deckId,
+        g.setTrackGainDb(
+          _trackIndexFor(deckId),
+          DjFaderLaw.linearToDb(clamped),
+          rampMs: 5.0,
+        ),
       );
     } else {
       final channel = isDeckA ? _channelA : _channelB;
@@ -388,7 +417,11 @@ class DjDeckAudioService
     final isDeckA = deckId.toUpperCase() == 'A';
     final g = _graphEngine;
     if (g != null && g.isNativeAvailable) {
-      g.setTrackGainDb(_trackIndexFor(deckId), gainDb, rampMs: 5.0);
+      _checkOrder(
+        'gain',
+        deckId,
+        g.setTrackGainDb(_trackIndexFor(deckId), gainDb, rampMs: 5.0),
+      );
     } else {
       final channel = isDeckA ? _channelA : _channelB;
       final linear = DjFaderLaw.dbToLinear(gainDb).clamp(0.0, 1.0);
@@ -401,12 +434,7 @@ class DjDeckAudioService
     final isDeckA = deckId.toUpperCase() == 'A';
     final g = _graphEngine;
     if (g != null && g.isNativeAvailable) {
-      g.setTrackTimePitch(
-        _trackIndexFor(deckId),
-        keyLock: true,
-        tempoRatio: rate,
-        pitchSemitones: 0.0,
-      );
+      _sendTimePitch(g, deckId, rate);
     } else {
       final channel = isDeckA ? _channelA : _channelB;
       await channel.setPlaybackRate(rate);
@@ -427,10 +455,26 @@ class DjDeckAudioService
     final g = _graphEngine;
     if (g == null || !g.isNativeAvailable) return;
     final track = _trackIndexFor(deckId);
-    g.setTrackEqBand(track, 0, gainLinear: low, kill: killLow, rampMs: 5.0);
-    g.setTrackEqBand(track, 1, gainLinear: mid, kill: killMid, rampMs: 5.0);
-    g.setTrackEqBand(track, 2, gainLinear: high, kill: killHigh, rampMs: 5.0);
-    g.setTrackEqBypass(track, bypassed, rampMs: 5.0);
+    final bands = [(low, killLow), (mid, killMid), (high, killHigh)];
+    for (var band = 0; band < bands.length; band++) {
+      final (gain, kill) = bands[band];
+      _checkOrder(
+        'eq$band',
+        deckId,
+        g.setTrackEqBand(
+          track,
+          band,
+          gainLinear: gain,
+          kill: kill,
+          rampMs: 5.0,
+        ),
+      );
+    }
+    _checkOrder(
+      'eqBypass',
+      deckId,
+      g.setTrackEqBypass(track, bypassed, rampMs: 5.0),
+    );
   }
 
   @override
@@ -441,11 +485,15 @@ class DjDeckAudioService
   }) async {
     final g = _graphEngine;
     if (g == null || !g.isNativeAvailable) return;
-    g.setTrackFilter(
-      _trackIndexFor(deckId),
-      position,
-      bypassed: bypassed,
-      rampMs: 5.0,
+    _checkOrder(
+      'filter',
+      deckId,
+      g.setTrackFilter(
+        _trackIndexFor(deckId),
+        position,
+        bypassed: bypassed,
+        rampMs: 5.0,
+      ),
     );
   }
 
@@ -453,18 +501,22 @@ class DjDeckAudioService
   Future<void> setDeckDelay(
     String deckId, {
     required bool active,
-    required int delaySamples,
+    required double delaySeconds,
     double feedback = 0.40,
     double dryWet = 0.35,
   }) async {
     final g = _graphEngine;
     if (g == null || !g.isNativeAvailable) return;
-    g.setTrackDelay(
-      _trackIndexFor(deckId),
-      active: active,
-      delaySamples: delaySamples,
-      feedback: feedback,
-      dryWet: dryWet,
+    _checkOrder(
+      'delay',
+      deckId,
+      g.setTrackDelay(
+        _trackIndexFor(deckId),
+        active: active,
+        delaySamples: (delaySeconds * g.sampleRate).round(),
+        feedback: feedback,
+        dryWet: dryWet,
+      ),
     );
   }
 
@@ -481,13 +533,21 @@ class DjDeckAudioService
     final g = _graphEngine;
     if (g == null || !g.isNativeAvailable) return;
     final track = _trackIndexFor(deckId);
-    g.setTrackBeatFxTiming(track, bpm: bpm, beatFactor: beatFactor);
-    g.setTrackBeatFx(
-      track,
-      effectType: type.nativeId,
-      active: active,
-      dryWet: dryWet,
-      param: param,
+    _checkOrder(
+      'beatFxTiming',
+      deckId,
+      g.setTrackBeatFxTiming(track, bpm: bpm, beatFactor: beatFactor),
+    );
+    _checkOrder(
+      'beatFx',
+      deckId,
+      g.setTrackBeatFx(
+        track,
+        effectType: type.nativeId,
+        active: active,
+        dryWet: dryWet,
+        param: param,
+      ),
     );
   }
 
@@ -502,18 +562,30 @@ class DjDeckAudioService
     if (g == null || !g.isNativeAvailable) return;
     final track = _trackIndexFor(deckId);
     final bool active = sendLevel > 0.001;
-    g.setBusReverb(
-      _busReverb,
-      active: active,
-      roomSize: roomSize,
-      damping: damping,
+    _checkOrder(
+      'reverbBus',
+      deckId,
+      g.setBusReverb(
+        _busReverb,
+        active: active,
+        roomSize: roomSize,
+        damping: damping,
+      ),
     );
-    g.setBusReverbMix(_busReverb, wet: 1.0, width: 1.0, bypassed: !active);
-    g.setTrackSendDb(
-      track,
-      _busReverb,
-      DjFaderLaw.linearToDb(sendLevel),
-      rampMs: 5.0,
+    _checkOrder(
+      'reverbMix',
+      deckId,
+      g.setBusReverbMix(_busReverb, wet: 1.0, width: 1.0, bypassed: !active),
+    );
+    _checkOrder(
+      'reverbSend',
+      deckId,
+      g.setTrackSendDb(
+        track,
+        _busReverb,
+        DjFaderLaw.linearToDb(sendLevel),
+        rampMs: 5.0,
+      ),
     );
   }
 
@@ -524,13 +596,41 @@ class DjDeckAudioService
     required double tempoRatio,
     int pitchSemitones = 0,
   }) async {
+    final isDeckA = deckId.toUpperCase() == 'A';
+    if (isDeckA) {
+      _keyLockA = keyLock;
+      _semitonesA = pitchSemitones;
+    } else {
+      _keyLockB = keyLock;
+      _semitonesB = pitchSemitones;
+    }
     final g = _graphEngine;
-    if (g == null || !g.isNativeAvailable) return;
-    g.setTrackTimePitch(
-      _trackIndexFor(deckId),
-      keyLock: keyLock,
-      tempoRatio: tempoRatio,
-      pitchSemitones: pitchSemitones.toDouble(),
+    if (g != null && g.isNativeAvailable) {
+      _sendTimePitch(g, deckId, tempoRatio);
+    } else {
+      // El canal no cambia el tono por separado: sin bloqueo, la tonalidad
+      // solo puede oírse cambiando también la velocidad.
+      final shift = keyLock ? 1.0 : math.pow(2.0, pitchSemitones / 12.0);
+      final channel = isDeckA ? _channelA : _channelB;
+      await channel.setPlaybackRate((tempoRatio * shift).clamp(0.5, 2.0));
+    }
+  }
+
+  void _sendTimePitch(
+    NativeAudioEngineFfi g,
+    String deckId,
+    double tempoRatio,
+  ) {
+    final isDeckA = deckId.toUpperCase() == 'A';
+    _checkOrder(
+      'timePitch',
+      deckId,
+      g.setTrackTimePitch(
+        _trackIndexFor(deckId),
+        keyLock: isDeckA ? _keyLockA : _keyLockB,
+        tempoRatio: tempoRatio,
+        pitchSemitones: (isDeckA ? _semitonesA : _semitonesB).toDouble(),
+      ),
     );
   }
 

@@ -4,6 +4,7 @@
 - **Fecha:** `2026-12-13`
 - **Fase Asociada:** `Fase 4`
 - **Relacionado con:** `DSP-07` (`#651`), [ADR 0241](0241_audio_graph_effects_and_dj_dsp.md), [UC-226](../02_use_cases/226_uc_effects_and_dj_audio_graph.md)
+- **Completado por el ADR 0365:** [tempo, tono y efectos en los platos DJ](0365_tempo_tono_y_efectos_en_los_platos_dj.md)
 
 ## Contexto
 

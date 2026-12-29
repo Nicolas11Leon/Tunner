@@ -56,6 +56,7 @@ void main(List<String> args) async {
         'native/engine/tunner_audio_engine_dsp.c',
         'native/engine/tunner_audio_engine_graph.c',
         'native/engine/tunner_audio_engine_mix.c',
+        'native/engine/tunner_audio_engine_time_pitch.c',
         'native/engine/tunner_audio_engine_clips.c',
         'native/engine/tunner_audio_engine_resampler.c',
         'native/engine/tunner_audio_engine_devices.c',

@@ -38,6 +38,10 @@ extern "C" {
 #define TUNNER_FX_WSOLA_HOP_SYNTH 512u
 #define TUNNER_FX_WSOLA_TOLERANCE 256u
 #define TUNNER_FX_WSOLA_BUF_LEN 8192u
+/* La cadena de los platos estira tempo / tono: tempo 0,5 a 2 combinado con
+ * +-12 semitonos (tono 0,5 a 2) da de 0,25 a 4. */
+#define TUNNER_FX_WSOLA_MIN_RATIO 0.25
+#define TUNNER_FX_WSOLA_MAX_RATIO 4.0
 #define TUNNER_FX_FREEVERB_NUM_COMBS 8u
 #define TUNNER_FX_FREEVERB_NUM_ALLPASS 4u
 #define TUNNER_FX_FREEVERB_MAX_COMB_LEN 4096u
@@ -116,6 +120,17 @@ typedef struct TunnerBipolarFilter {
 } TunnerBipolarFilter;
 
 /**
+ * Punto de lectura de un eco. Al cambiar la distancia se mezclan la lectura
+ * vieja y la nueva durante fade_frames muestras. current == 0: sin fijar.
+ */
+typedef struct TunnerFxDelayTap {
+    uint32_t current;
+    uint32_t previous;
+    uint32_t fade_left;
+    uint32_t fade_frames;
+} TunnerFxDelayTap;
+
+/**
  * Linea de retardo estereo sincronizable al beat con feedback acotado y crossfade suave.
  */
 typedef struct TunnerStereoDelay {
@@ -124,6 +139,7 @@ typedef struct TunnerStereoDelay {
     uint32_t write_idx;
     float feedback;
     TunnerFxRamp wet_ramp;
+    TunnerFxDelayTap tap;
     float buf_l[TUNNER_FX_DELAY_MAX_FRAMES];
     float buf_r[TUNNER_FX_DELAY_MAX_FRAMES];
 } TunnerStereoDelay;
@@ -279,6 +295,22 @@ TUNNER_FX_EXPORT void tunner_stereo_delay_process_stereo(
 TUNNER_FX_EXPORT TunnerSincResampler* tunner_sinc_create(void);
 TUNNER_FX_EXPORT void tunner_sinc_destroy(TunnerSincResampler* r);
 TUNNER_FX_EXPORT void tunner_sinc_init(TunnerSincResampler* r);
+/* Vacia posiciones y contadores sin tocar el historial: apto para audio. */
+TUNNER_FX_EXPORT void tunner_sinc_reset(TunnerSincResampler* r);
+/* Vacia y deja hasta TUNNER_FX_SINC_HALF_WIDTH muestras como historial, con la
+ * lectura justo detras de ellas. */
+TUNNER_FX_EXPORT void tunner_sinc_prime(
+    TunnerSincResampler* r,
+    const float* history_l,
+    const float* history_r,
+    uint32_t frames
+);
+/* Muestras de entrada que faltan para producir out_frames. */
+TUNNER_FX_EXPORT uint32_t tunner_sinc_input_needed(
+    const TunnerSincResampler* r,
+    uint32_t out_frames,
+    double rate_ratio
+);
 TUNNER_FX_EXPORT uint32_t tunner_sinc_process_stereo(
     TunnerSincResampler* r,
     const float* in_l,
@@ -303,6 +335,14 @@ TUNNER_FX_EXPORT void tunner_wsola_destroy(TunnerWsolaStretcher* w);
 TUNNER_FX_EXPORT void tunner_wsola_init(
     TunnerWsolaStretcher* w,
     uint32_t sample_rate
+);
+/* Vacia posiciones y contadores sin tocar los buferes: apto para audio. */
+TUNNER_FX_EXPORT void tunner_wsola_reset(TunnerWsolaStretcher* w);
+/* Muestras de entrada que faltan para producir out_frames. */
+TUNNER_FX_EXPORT uint32_t tunner_wsola_input_needed(
+    const TunnerWsolaStretcher* w,
+    uint32_t out_frames,
+    double tempo_ratio
 );
 TUNNER_FX_EXPORT uint32_t tunner_wsola_process_stereo(
     TunnerWsolaStretcher* w,

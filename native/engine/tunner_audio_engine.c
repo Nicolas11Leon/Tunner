@@ -140,7 +140,7 @@ TUNNER_ENGINE_EXPORT TunnerAudioEngine* tunner_engine_create(
         tunner_dj_eq_init(&track->eq, engine->sample_rate);
         tunner_bipolar_filter_init(&track->filter, engine->sample_rate);
         tunner_binaural_panner_init(&track->binaural_panner);
-        if (t < TUNNER_ENGINE_DJ_FX_TRACKS) {
+        if (_tunner_track_has_dj_fx(t)) {
             track->delay = (TunnerStereoDelay*)calloc(1, sizeof(TunnerStereoDelay));
             if (track->delay != NULL) tunner_stereo_delay_init(track->delay);
             track->beat_fx = tunner_dj_beat_fx_create(engine->sample_rate);
@@ -431,6 +431,9 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_enqueue_command(
     if (engine == NULL || cmd == NULL) {
         return -1;
     }
+    if (_tunner_command_lacks_fx(engine, cmd)) {
+        return TUNNER_ENGINE_ERR_TRACK_WITHOUT_FX;
+    }
     TunnerCommandQueue* q = &engine->cmd_queue;
     uint32_t w = atomic_load_explicit(&q->write_idx, memory_order_relaxed);
     uint32_t r = atomic_load_explicit(&q->read_idx, memory_order_acquire);
@@ -621,8 +624,7 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_load_track_buffer(
     atomic_store_explicit(&track->loop_enabled, loop_enabled ? 1u : 0u, memory_order_relaxed);
     atomic_store_explicit(&track->active, 1u, memory_order_relaxed);
     atomic_store_explicit(&track->source_type, TUNNER_SOURCE_DECK_BUFFER, memory_order_relaxed);
-    if (track->sinc != NULL) tunner_sinc_init(track->sinc);
-    if (track->wsola != NULL) tunner_wsola_init(track->wsola, engine->sample_rate);
+    _tunner_time_pitch_reset(track);
     _tunner_track_quiesce_end(track);
     free(old_l);
     free(old_r);
@@ -647,6 +649,7 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_seek_track(
         track->deck_play_pos =
             (frame_pos < track->deck_buf_frames) ? frame_pos : track->deck_buf_frames;
     }
+    _tunner_time_pitch_reset(track);
     _tunner_track_quiesce_end(track);
     return 0;
 }

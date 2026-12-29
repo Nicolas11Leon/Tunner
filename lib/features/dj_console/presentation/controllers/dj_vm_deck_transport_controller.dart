@@ -119,9 +119,7 @@ class DjVmDeckTransportController {
     final shouldSnap = before.isSlipModeActive;
     ctx.orchestrator.endScratch(id);
     final updated = isDeckA ? ctx.deckA : ctx.deckB;
-    unawaited(
-      ctx.deckAudioPlayer.setDeckPlaybackRate(id, updated.pitchMultiplier),
-    );
+    ctx.syncDeckPlaybackRate(id);
     if (shouldSnap) {
       unawaited(
         ctx.deckAudioPlayer.seekDeck(

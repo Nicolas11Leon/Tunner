@@ -26,7 +26,7 @@ abstract interface class IDjDeckAudioGraphFx implements IDjDeckAudioPlayer {
   Future<void> setDeckDelay(
     String deckId, {
     required bool active,
-    required int delaySamples,
+    required double delaySeconds,
     double feedback = 0.40,
     double dryWet = 0.35,
   });

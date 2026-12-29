@@ -207,6 +207,7 @@ TUNNER_ENGINE_INTERNAL void _tunner_apply_command(
                         t->file_stream_consumed_generation = 0u;
                     }
                 }
+                _tunner_time_pitch_reset(t);
                 atomic_store_explicit(&t->source_type, cmd->value_u1, memory_order_relaxed);
                 atomic_store_explicit(
                     &t->active,
@@ -439,6 +440,27 @@ TUNNER_ENGINE_INTERNAL void _tunner_apply_command(
         case TUNNER_CMD_NOP:
         default:
             break;
+    }
+}
+
+/* Los punteros de efectos no cambian despues de crear el motor: se pueden
+ * mirar desde el hilo que encola. */
+TUNNER_ENGINE_INTERNAL int _tunner_command_lacks_fx(
+    const TunnerAudioEngine* engine,
+    const TunnerEngineCommand* cmd
+) {
+    if (cmd->target_id >= TUNNER_ENGINE_MAX_TRACKS) return 0;
+    const TunnerTrack* track = &engine->tracks[cmd->target_id];
+    switch (cmd->type) {
+        case TUNNER_CMD_SET_TRACK_DELAY:
+            return track->delay == NULL;
+        case TUNNER_CMD_SET_TRACK_BEAT_FX:
+        case TUNNER_CMD_SET_TRACK_BEAT_FX_TIMING:
+            return track->beat_fx == NULL;
+        case TUNNER_CMD_SET_TRACK_TIME_PITCH:
+            return track->sinc == NULL || track->wsola == NULL;
+        default:
+            return 0;
     }
 }
 

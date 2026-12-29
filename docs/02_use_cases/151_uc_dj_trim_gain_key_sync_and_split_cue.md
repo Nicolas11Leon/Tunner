@@ -67,8 +67,13 @@ sequenceDiagram
     VM->>Orch: syncKey(deckId)
     Orch->>Orch: calculateOptimalSemitoneShift(srcKey, dstKey)
     Orch->>Deck: copyWith(pitchSemitonesShift: delta)
-    VM->>VM: _syncDeckPlaybackRate(deckId)
-    VM->>Player: setDeckPlaybackRate(deckId, effectivePlaybackRate)
+    VM->>VM: syncDeckPlaybackRate(deckId)
+    alt el reproductor tiene grafo de efectos
+        VM->>Player: setDeckTimePitch(deckId, keyLock, tempo, semitonos)
+        VM->>Player: setDeckDelay y setDeckBeatFx
+    else
+        VM->>Player: setDeckPlaybackRate(deckId, effectivePlaybackRate)
+    end
     deactivate VM
     
     UI->>VM: toggleSplitCue()
@@ -99,7 +104,8 @@ sequenceDiagram
    c. Se sincroniza el volumen en `_deckAudioPlayer`.
 2. El usuario pulsa KEY SYNC:
    a. Se calcula la distancia mínima de semitonos entre la clave armónica del deck y la del deck opuesto.
-   b. Si Key Lock está deshabilitado, la velocidad del reproductor se actualiza exponencialmente ($2^{\Delta / 12}$).
+   b. El motor nativo recibe tempo, Key Lock y semitonos en una sola orden y cambia el tono sin cambiar la velocidad.
+   c. Sin motor nativo, si Key Lock está deshabilitado, la velocidad del canal es $tempo \times 2^{\Delta / 12}$, limitada a [0.5, 2.0].
 3. El usuario activa SPLIT-CUE:
    a. Se enruta la señal de monitoreo PFL al canal izquierdo y el máster al derecho.
    b. Se aplica limitación suave para evitar saturación en auriculares.
