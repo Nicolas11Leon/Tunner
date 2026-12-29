@@ -4,7 +4,7 @@
 - **Titulo Oficial:** `Procesadores DSP de Efectos, Reverberacion, Convolucion FFT, WSOLA, Sinc y Consola DJ sobre el Grafo de Audio Nativo`
 - **Estado:** `Approved`
 - **Fecha de Creacion:** `2026-12-02`
-- **Ultima Modificacion:** `2026-12-02`
+- **Ultima Modificacion:** `2026-12-28`
 - **Fase Asociada:** `Fase 4`
 - **Autor / Revisor Principal:** `Equipo de Arquitectura DSP y Consola DJ Tunner`
 
@@ -51,7 +51,7 @@ Antes de esta iteracion:
 
 4. **Time-Stretch WSOLA (Waveform Similarity Overlap-Add):**
    - Ventana de analisis/sintesis Hann de longitud $W = 1024$ muestras con salto de sintesis fijo $H_s = W / 2 = 512$ muestras (garantizando condicion COLA $\sum_k w[n - k H_s] \equiv 1.0$).
-   - Salto nominal de analisis $H_a = \operatorname{round}(H_s \cdot \tau)$, donde $\tau \in [0.5, 2.0]$ es la razon de tempo.
+   - Salto nominal de analisis $H_a = \operatorname{round}(H_s \cdot \tau)$, donde $\tau \in [0.25, 4.0]$ es la razon de estiramiento.
    - Busqueda del desplazamiento optimo $\delta^* \in [-256, +256]$ que maximiza la correlacion cruzada normalizada respecto a la continuacion natural de la trama previa:
      $$\rho(\delta) = \frac{\sum_{k=0}^{L_c-1} x[p_a + \delta + k] \cdot r[k]}{\sqrt{\left(\sum x^2\right)\left(\sum r^2\right) + \epsilon}}$$
    De este modo el tempo varia por $\tau$ manteniendo intacto el periodo fundamental $T_0 = 1/f_0$ sin cortes entre tramas.
@@ -85,7 +85,7 @@ Antes de esta iteracion:
 ### 3.2 Casos de Borde y Condiciones de Error
 - Entradas con `NaN` o infinitos en coeficientes o muestras se sanean a `0.0` antes de escribir en registros de retardo de filtros IIR.
 - Convolucion de senales cortas ($N, M \le 64$) o buffers vacios gestionada sin desbordamientos de indice.
-- Ratios de tempo o remuestreo fuera de rango $[0.5, 2.0]$ se acotan deterministicamente.
+- El tempo fuera de $[0.5, 2.0]$ y la tonalidad fuera de $\pm 12$ semitonos se acotan. WSOLA y el remuestreador acotan sus razones a $[0.25, 4.0]$.
 
 ---
 
@@ -108,6 +108,31 @@ Antes de esta iteracion:
   - `i_dj_deck_audio_player.dart` y `dj_deck_audio_graph_port.dart`: contrato de efectos sobre el grafo compatible con mocks existentes.
 - `lib/features/dj_console/data/dj_deck_audio_service.dart`: `loop: false` por defecto y despacho hacia `NativeAudioEngineFfi` + `IStudioAudioEngine`.
 - `lib/features/dj_console/presentation/`: `DjConsoleViewModel`, `DjVerticalChannelStrip`, `DjStudioWorkstationView`, `DjConsoleModal` conectados al grafo real con medicion en dB y sin etiquetas de `(Solo grabacion)`.
+
+### 4.3 Cadena de tempo y tono (ADR 0365)
+`native/engine/tunner_audio_engine_time_pitch.c` une las dos etapas en las pistas de memoria o de archivo con efectos (0 a 3, 7 y 8). Con $p = 2^{s/12}$ para $s$ semitonos y tempo $v$:
+
+| Magnitud | Con bloqueo | Sin bloqueo |
+|---|---|---|
+| Tono que suena | $p$ | $v \cdot p$ |
+| Estiramiento de WSOLA | $v / p$ | $1 / p$ |
+| Ritmo del remuestreador | $p$ | $v \cdot p$ |
+
+Combinar $v \in [0.5, 2]$ con $p \in [0.5, 2]$ da razones de $0.25$ a $4$. Cada etapa informa de las muestras que le faltan (`tunner_sinc_input_needed`, `tunner_wsola_input_needed`), así que no se acumula ni se descarta audio. La cadena trabaja en trozos de 512 muestras de salida y lee por adelantado: como mucho $16 \cdot v/p$ más el mayor de $1280$ y $512 \cdot v/p$ muestras de la canción.
+
+La duración del delay y del eco cambia con un cruce de 5 ms entre la lectura vieja y la nueva.
+
+Coste medido el 2026-12-28 en un i5-10300H con gcc y las opciones de `hook/build.dart`, mediana de cinco repeticiones, en nanosegundos de procesador por muestra de salida (bloques de 256, pista 0):
+
+| Medida | Antes | Después |
+|---|---|---|
+| Remuestreador solo, ritmo 1,05 | 1640 (1632 a 1670) | 242 (242 a 248) |
+| Remuestreador solo, ritmo 0,93 | 1623 (1616 a 1714) | 243 (239 a 243) |
+| Motor, tempo 1 | 161 (160 a 162) | 164 (163 a 164) |
+| Motor, tempo 1,05 con bloqueo | 246 (246 a 247) | 470 (470 a 474) |
+| Motor, tempo 1,05 sin bloqueo | 1815 (1800 a 1894) | 483 (481 a 485) |
+
+Con bloqueo cuesta más que antes porque ahora pasa siempre por las dos etapas. A 48 000 Hz, 470 ns por muestra son un 2,3 % de un núcleo.
 
 ---
 

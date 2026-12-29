@@ -27,6 +27,8 @@ extern "C" {
 #define TUNNER_ENGINE_CMD_QUEUE_CAPACITY 1024
 #define TUNNER_ENGINE_PCM_RING_FRAMES 8192
 #define TUNNER_ENGINE_MASTER_RING_FRAMES 65536
+/* Orden de delay, Beat FX o tempo a una pista que no tiene ese efecto. */
+#define TUNNER_ENGINE_ERR_TRACK_WITHOUT_FX (-7)
 #define TUNNER_ENGINE_LIMITER_MAX_LOOKAHEAD 512
 #define TUNNER_ENGINE_MAX_POLY_VOICES 32
 #define TUNNER_ENGINE_MAX_CLIP_SLOTS 32
@@ -244,7 +246,8 @@ TUNNER_ENGINE_EXPORT int32_t tunner_engine_is_running(const TunnerAudioEngine* e
 
 /**
  * Encola un comando en la cola SPSC lock-free Dart -> C.
- * Retorna 0 en exito, -1 si parametros invalidos, -2 si cola llena (desbordamiento registrado).
+ * Retorna 0 en exito, -1 si parametros invalidos, -2 si cola llena (desbordamiento registrado),
+ * TUNNER_ENGINE_ERR_TRACK_WITHOUT_FX si la pista no tiene el efecto de la orden.
  */
 TUNNER_ENGINE_EXPORT int32_t tunner_engine_enqueue_command(
     TunnerAudioEngine* engine,

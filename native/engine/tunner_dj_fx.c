@@ -465,6 +465,7 @@ TUNNER_FX_EXPORT void tunner_stereo_delay_set(
         delay_samples = TUNNER_FX_DELAY_MAX_FRAMES - 1u;
     }
     d->delay_samples = delay_samples;
+    d->tap.fade_frames = tunner_fx_delay_fade_frames(sample_rate);
     d->feedback = tunner_fx_clamp_f(feedback, 0.0f, 0.85f);
     float target_wet = d->active ? tunner_fx_clamp_f(dry_wet, 0.0f, 1.0f) : 0.0f;
     tunner_fx_ramp_set(&d->wet_ramp, target_wet, ramp_ms, sample_rate);
@@ -485,9 +486,11 @@ TUNNER_FX_EXPORT void tunner_stereo_delay_process_stereo(
     for (uint32_t i = 0u; i < frames; i++) {
         float dl = tunner_fx_sanitize_f(left[i]);
         float dr = tunner_fx_sanitize_f(right[i]);
-        uint32_t r_idx = (d->write_idx - delay) & TUNNER_FX_DELAY_MASK;
-        float del_l = d->buf_l[r_idx];
-        float del_r = d->buf_r[r_idx];
+        float del_l;
+        float del_r;
+        tunner_fx_delay_tap_read(&d->tap, delay, d->wet_ramp.current > 0.0f,
+                                 d->buf_l, d->buf_r, d->write_idx,
+                                 TUNNER_FX_DELAY_MASK, &del_l, &del_r);
         d->buf_l[d->write_idx] = dl + del_l * fb;
         d->buf_r[d->write_idx] = dr + del_r * fb;
         d->write_idx = (d->write_idx + 1u) & TUNNER_FX_DELAY_MASK;

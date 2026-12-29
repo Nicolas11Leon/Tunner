@@ -123,12 +123,16 @@ class DjChannelFxEntity {
   bool get isLowPassMode => filterPosition < -0.001;
   bool get isHighPassMode => filterPosition > 0.001;
 
+  /// Duration of the active delay division at [bpm], independent of the
+  /// sample rate of whoever plays it.
+  double calculateDelaySeconds({required double bpm}) {
+    final effectiveBpm = bpm > 0 ? bpm : 120.0;
+    return (60.0 / effectiveBpm) * delayDivision.factor;
+  }
+
   /// Calculates the exact number of delay samples based on active tempo (BPM) and sample rate.
   int calculateDelaySamples({required double bpm, int sampleRate = 44100}) {
-    final effectiveBpm = bpm > 0 ? bpm : 120.0;
-    final secondsPerBeat = 60.0 / effectiveBpm;
-    final delaySeconds = secondsPerBeat * delayDivision.factor;
-    return (delaySeconds * sampleRate).round();
+    return (calculateDelaySeconds(bpm: bpm) * sampleRate).round();
   }
 
   /// Positional overload for convenience in DSP loops.

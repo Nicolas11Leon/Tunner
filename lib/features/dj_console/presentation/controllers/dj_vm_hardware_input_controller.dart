@@ -316,11 +316,13 @@ class DjVmHardwareInputController {
 
   void startSmartAutomix(AutomixDirection dir, {int durationBars = 8}) {
     ctx.orchestrator.startSmartAutomix(dir, durationBars: durationBars);
+    ctx.syncAutomixDecks();
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
   void cancelSmartAutomix() {
     ctx.orchestrator.cancelSmartAutomix();
+    ctx.syncAutomixDecks();
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
@@ -476,7 +478,10 @@ class DjVmHardwareInputController {
     final wasSet = hotCueDeck == null
         ? false
         : (hotCueDeck == 'A' ? ctx.deckA : ctx.deckB).hotCues.containsKey(slot);
+    final wasMixing = ctx.automix.isActive;
     ctx.orchestrator.executeAction(action);
+    // Una acción puede empezar o cancelar la mezcla automática.
+    if (wasMixing != ctx.automix.isActive) ctx.syncAutomixDecks();
     if (hotCueDeck != null && !wasSet) {
       ctx.persistHotCues?.call(hotCueDeck, slot!);
     }
@@ -548,11 +553,13 @@ class DjVmHardwareInputController {
       );
     } else if (action == DjAction.deckAPitchUp ||
         action == DjAction.deckAPitchDown ||
+        action == DjAction.deckAPitchReset ||
         action == DjAction.deckASync ||
         action == DjAction.deckAKeySync) {
       ctx.syncDeckPlaybackRate('A');
     } else if (action == DjAction.deckBPitchUp ||
         action == DjAction.deckBPitchDown ||
+        action == DjAction.deckBPitchReset ||
         action == DjAction.deckBSync ||
         action == DjAction.deckBKeySync) {
       ctx.syncDeckPlaybackRate('B');

@@ -70,7 +70,7 @@ class DjVmTrackLoaderController {
         bpm: estimatedBpm,
       ),
     );
-    ctx.syncAudioVolumes();
+    ctx.syncLoadedDeck(deckId);
     if (!ctx.isDisposed) ctx.notifyListeners();
     return estimatedBpm;
   }
@@ -196,7 +196,7 @@ class DjVmTrackLoaderController {
       bpm: resolvedBpm,
     );
     if (!ctx.isDisposed) {
-      ctx.syncAudioVolumes();
+      ctx.syncLoadedDeck(deckId);
       ctx.notifyListeners();
     }
     return resolvedBpm;
@@ -298,7 +298,7 @@ class DjVmTrackLoaderController {
         ctx.deckAudioPlayer.loadDeckTrack(deckId, title: title, bpm: bpm),
       );
     }
-    ctx.syncAudioVolumes();
+    ctx.syncLoadedDeck(deckId);
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
@@ -445,7 +445,7 @@ class DjVmTrackLoaderController {
           ctx.deckSamplesB = null;
         }
       }
-      ctx.syncAudioVolumes();
+      ctx.syncLoadedDeck(deckId);
       if (!ctx.isDisposed) ctx.notifyListeners();
       return;
     }
@@ -538,6 +538,5 @@ class DjVmTrackLoaderController {
       artist: artist ?? 'Estudio',
       reloadAudioPlayer: false,
     );
-    ctx.syncAudioVolumes();
   }
 }

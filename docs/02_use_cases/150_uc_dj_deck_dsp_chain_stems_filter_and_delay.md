@@ -81,6 +81,31 @@ sequenceDiagram
     UI->>Rec: appendRecordingChunk(mixedChunk, timestamp)
 ```
 
+### Órdenes al motor nativo
+
+La consola envía al motor lo que enseña la pantalla, venga el cambio del ratón, del teclado, de MIDI, del jog, de una carga o de la mezcla automática.
+
+```mermaid
+sequenceDiagram
+    participant M as Mando o mezcla automática
+    participant C as DjVmContext
+    participant S as DjDeckAudioService
+    participant E as Motor, pista 7 u 8
+
+    M->>C: cambia el tempo o un efecto del plato
+    opt cambia el tempo, el bloqueo o la tonalidad
+        C->>S: setDeckTimePitch (una sola orden)
+        S->>E: tempo, bloqueo y tonalidad
+        C->>S: setDeckDelay (segundos) y setDeckBeatFx
+        S->>E: muestras a la frecuencia del motor y pulso
+    end
+    opt carga de una canción
+        C->>S: volúmenes, tempo, ecualizador, filtro, efectos y envío de reverb
+    end
+    E-->>S: número negativo si rechaza la orden
+    S->>S: un aviso por rechazo, sin repetirlo
+```
+
 ---
 
 ## 5. Precondiciones y Postcondiciones
@@ -110,3 +135,5 @@ sequenceDiagram
 - **FA-01: Delay desactivado o tiempo cero:** Si `isDelayActive == false` o `delaySamples <= 0`, la etapa de retardo opera en bypass instantáneo sin costo computacional.
 - **FA-02: Isolator Kill activo en las 3 bandas:** Si Low, Mid y High están silenciados con kill, el canal resultante es cero absoluto (silencio total).
 - **FE-01: Parámetros fuera de rango acústico:** El procesador normaliza cualquier valor atípico de retroalimentación o posición de filtro a rangos estables ([0.0, 0.85] y [-1.0, 1.0]).
+- **FE-02: El motor rechaza una orden:** El servicio deja un aviso en el registrador y no lo repite mientras el rechazo sea el mismo.
+- **FE-03: Duración del eco por encima de la línea de retardo:** El motor admite 65 535 muestras (1,365 s a 48 000 Hz) y recorta a ese valor lo que las supere.

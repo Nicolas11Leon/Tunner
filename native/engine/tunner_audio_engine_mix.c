@@ -263,76 +263,13 @@ TUNNER_ENGINE_INTERNAL void _tunner_process_chunk(
 
         float* src_l = track->block_left;
         float* src_r = track->block_right;
-        int needs_time_pitch =
-            (fabsf(track->tempo_ratio - 1.0f) > 0.001f ||
-             fabsf(track->pitch_semitones) > 0.01f) &&
-            (source_type == TUNNER_SOURCE_DECK_BUFFER ||
-             source_type == TUNNER_SOURCE_PCM_RING);
-
         if (track->paused) {
             memset(src_l, 0, frames * sizeof(float));
             memset(src_r, 0, frames * sizeof(float));
-        } else if (needs_time_pitch && track->key_lock && track->wsola != NULL &&
-            fabsf(track->tempo_ratio - 1.0f) > 0.001f) {
-            uint32_t raw_req = (uint32_t)ceil((double)frames * (double)track->tempo_ratio) + 64u;
-            if (raw_req > TUNNER_ENGINE_MAX_BLOCK_FRAMES * 2u) {
-                raw_req = TUNNER_ENGINE_MAX_BLOCK_FRAMES * 2u;
-            }
-            _tunner_pull_track_source(
-                engine,
-                track,
-                capture_in,
-                cap_l,
-                cap_r,
-                engine->scratch_raw_l,
-                engine->scratch_raw_r,
-                raw_req
-            );
-            uint32_t got = tunner_wsola_process_stereo(
-                track->wsola,
-                engine->scratch_raw_l,
-                engine->scratch_raw_r,
-                raw_req,
-                src_l,
-                src_r,
-                frames,
-                (double)track->tempo_ratio
-            );
-            for (uint32_t i = got; i < frames; i++) {
-                src_l[i] = 0.0f;
-                src_r[i] = 0.0f;
-            }
-        } else if (needs_time_pitch && !track->key_lock && track->sinc != NULL) {
-            double rate = (double)track->tempo_ratio *
-                          pow(2.0, (double)track->pitch_semitones / 12.0);
-            uint32_t raw_req = (uint32_t)ceil((double)frames * rate) + 32u;
-            if (raw_req > TUNNER_ENGINE_MAX_BLOCK_FRAMES * 2u) {
-                raw_req = TUNNER_ENGINE_MAX_BLOCK_FRAMES * 2u;
-            }
-            _tunner_pull_track_source(
-                engine,
-                track,
-                capture_in,
-                cap_l,
-                cap_r,
-                engine->scratch_raw_l,
-                engine->scratch_raw_r,
-                raw_req
-            );
-            uint32_t got = tunner_sinc_process_stereo(
-                track->sinc,
-                engine->scratch_raw_l,
-                engine->scratch_raw_r,
-                raw_req,
-                src_l,
-                src_r,
-                frames,
-                rate
-            );
-            for (uint32_t i = got; i < frames; i++) {
-                src_l[i] = 0.0f;
-                src_r[i] = 0.0f;
-            }
+        } else if (track->wsola != NULL && track->sinc != NULL &&
+            (source_type == TUNNER_SOURCE_DECK_BUFFER ||
+             source_type == TUNNER_SOURCE_PCM_RING)) {
+            _tunner_time_pitch_render(engine, track, src_l, src_r, frames);
         } else {
             _tunner_pull_track_source(
                 engine,

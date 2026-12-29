@@ -9,6 +9,7 @@
 #include "tunner_audio_engine_aec.h"
 #include "tunner_binaural_panner.h"
 #include "tunner_audio_engine_resampler.h"
+#include "tunner_audio_engine_time_pitch.h"
 #include "tunner_sequencer_internal.h"
 
 #include <math.h>
@@ -46,7 +47,17 @@
 #define TUNNER_MASTER_RING_MASK (TUNNER_ENGINE_MASTER_RING_FRAMES - 1u)
 #define TUNNER_MAX_GAIN_DB 24.0f
 #define TUNNER_MIN_DENOM 1e-12f
-#define TUNNER_ENGINE_DJ_FX_TRACKS 4u
+/* Pistas con delay, Beat FX, remuestreador y estirador: las cuatro primeras y
+ * las de los platos A y B de la consola DJ (ADR 0365). */
+#define TUNNER_ENGINE_LEADING_FX_TRACKS 4u
+#define TUNNER_ENGINE_DECK_A_TRACK 7u
+#define TUNNER_ENGINE_DECK_B_TRACK 8u
+
+static inline int _tunner_track_has_dj_fx(uint32_t track_index) {
+    return track_index < TUNNER_ENGINE_LEADING_FX_TRACKS ||
+           track_index == TUNNER_ENGINE_DECK_A_TRACK ||
+           track_index == TUNNER_ENGINE_DECK_B_TRACK;
+}
 /* 5 ms = 240 frames at 48 kHz; see DSP-04 specification. */
 #define TUNNER_DEZIPPER_MS 5.0f
 
@@ -110,6 +121,7 @@ typedef struct TunnerTrack {
     TunnerDjBeatFx* beat_fx;
     TunnerSincResampler* sinc;
     TunnerWsolaStretcher* wsola;
+    TunnerTimePitch time_pitch;
     float* deck_buf_l;
     float* deck_buf_r;
     uint32_t deck_buf_frames;
@@ -427,12 +439,6 @@ static inline float _tunner_sidechain_gain_next(
     );
 }
 
-#if defined(__GNUC__) || defined(__clang__)
-#define TUNNER_ENGINE_INTERNAL __attribute__((visibility("hidden")))
-#else
-#define TUNNER_ENGINE_INTERNAL
-#endif
-
 static inline float _tunner_clamp_f(float v, float lo, float hi) {
     if (!isfinite(v)) return lo;
     if (v < lo) return lo;
@@ -604,6 +610,10 @@ TUNNER_ENGINE_INTERNAL void _tunner_limiter_set_multiband(
 );
 TUNNER_ENGINE_INTERNAL void _tunner_apply_command(
     TunnerAudioEngine* engine,
+    const TunnerEngineCommand* cmd
+);
+TUNNER_ENGINE_INTERNAL int _tunner_command_lacks_fx(
+    const TunnerAudioEngine* engine,
     const TunnerEngineCommand* cmd
 );
 TUNNER_ENGINE_INTERNAL void _tunner_drain_commands(TunnerAudioEngine* engine);

@@ -11,6 +11,8 @@ add_library(tunner_audio_engine SHARED
     tunner_audio_engine_dsp.c
     tunner_audio_engine_graph.c
     tunner_audio_engine_mix.c
+    tunner_audio_engine_time_pitch.c
+    tunner_audio_engine_time_pitch.h
     tunner_audio_engine_clips.c
     tunner_audio_engine_resampler.c
     tunner_audio_engine_devices.c

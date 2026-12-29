@@ -16,8 +16,11 @@ class DjVmMixerFxController {
   const DjVmMixerFxController(this.ctx);
 
   void setCrossfaderPosition(double position) {
+    final wasMixing = ctx.automix.isActive;
     ctx.orchestrator.setCrossfaderPosition(position);
     ctx.syncAudioVolumes();
+    // Mover el crossfader a mano cancela la mezcla automática.
+    if (wasMixing) ctx.syncAutomixDecks();
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
@@ -94,21 +97,18 @@ class DjVmMixerFxController {
   void syncBpm(String deckId) {
     ctx.orchestrator.syncBpm(deckId);
     ctx.syncDeckPlaybackRate(deckId);
-    ctx.syncDeckEffects(deckId);
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
   void adjustPitch(String deckId, double delta) {
     ctx.orchestrator.adjustPitch(deckId, delta);
     ctx.syncDeckPlaybackRate(deckId);
-    ctx.syncDeckEffects(deckId);
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
   void resetPitch(String deckId) {
     ctx.orchestrator.resetPitch(deckId);
     ctx.syncDeckPlaybackRate(deckId);
-    ctx.syncDeckEffects(deckId);
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 
@@ -120,7 +120,6 @@ class DjVmMixerFxController {
     final multiplier = (targetBpm / deck.bpm).clamp(0.5, 2.0);
     ctx.orchestrator.setPitchMultiplier(id, multiplier);
     ctx.syncDeckPlaybackRate(id);
-    ctx.syncDeckEffects(id);
     if (!ctx.isDisposed) ctx.notifyListeners();
   }
 

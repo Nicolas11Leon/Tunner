@@ -30,6 +30,53 @@ TUNNER_FX_EXPORT void tunner_wsola_init(
     }
 }
 
+TUNNER_FX_EXPORT void tunner_wsola_reset(TunnerWsolaStretcher* w) {
+    if (w == NULL) return;
+    w->in_count = 0u;
+    w->out_read_idx = 0u;
+    w->out_avail = 0u;
+    w->next_analysis_pos = 0.0;
+    w->initialized = 0;
+}
+
+static inline double _fx_wsola_clamp_ratio(double ratio) {
+    if (!isfinite(ratio) || ratio < TUNNER_FX_WSOLA_MIN_RATIO) {
+        return TUNNER_FX_WSOLA_MIN_RATIO;
+    }
+    return ratio > TUNNER_FX_WSOLA_MAX_RATIO ? TUNNER_FX_WSOLA_MAX_RATIO : ratio;
+}
+
+static inline uint32_t _fx_wsola_advance(double ratio) {
+    return (uint32_t)llround((double)TUNNER_FX_WSOLA_HOP_SYNTH * ratio);
+}
+
+/* Muestras que una trama necesita desde su posicion nominal. Las posteriores a
+ * la primera incluyen el avance completo, que la busqueda de transitorios
+ * recorre: asi el resultado no depende de cuantas haya de mas en el bufer. */
+static inline uint32_t _fx_wsola_frame_need(int first_frame, double ratio) {
+    if (first_frame) return TUNNER_FX_WSOLA_WIN_SIZE;
+    const uint32_t search = TUNNER_FX_WSOLA_WIN_SIZE + TUNNER_FX_WSOLA_TOLERANCE;
+    const uint32_t advance = _fx_wsola_advance(ratio);
+    return advance > search ? advance : search;
+}
+
+TUNNER_FX_EXPORT uint32_t tunner_wsola_input_needed(
+    const TunnerWsolaStretcher* w,
+    uint32_t out_frames,
+    double tempo_ratio
+) {
+    if (w == NULL || out_frames <= w->out_avail) return 0u;
+    tempo_ratio = _fx_wsola_clamp_ratio(tempo_ratio);
+    const uint32_t hop = TUNNER_FX_WSOLA_HOP_SYNTH;
+    const uint32_t hops = (out_frames - w->out_avail + hop - 1u) / hop;
+    const int64_t need =
+        llround(w->next_analysis_pos +
+                (double)(hops - 1u) * (double)hop * tempo_ratio) +
+        (int64_t)_fx_wsola_frame_need(!w->initialized && hops == 1u, tempo_ratio) -
+        (int64_t)w->in_count;
+    return need > 0 ? (uint32_t)need : 0u;
+}
+
 static int32_t _fx_wsola_find_best_delta(
     const float* in_l,
     const float* in_r,
@@ -185,8 +232,7 @@ TUNNER_FX_EXPORT uint32_t tunner_wsola_process_stereo(
     double tempo_ratio
 ) {
     if (w == NULL || out_l == NULL || max_out_frames == 0u) return 0u;
-    if (!isfinite(tempo_ratio) || tempo_ratio < 0.5) tempo_ratio = 0.5;
-    if (tempo_ratio > 2.0) tempo_ratio = 2.0;
+    tempo_ratio = _fx_wsola_clamp_ratio(tempo_ratio);
 
     const uint32_t win = TUNNER_FX_WSOLA_WIN_SIZE;
     const uint32_t hop = TUNNER_FX_WSOLA_HOP_SYNTH;
@@ -208,7 +254,8 @@ TUNNER_FX_EXPORT uint32_t tunner_wsola_process_stereo(
         while (w->out_avail + hop <= TUNNER_FX_WSOLA_BUF_LEN) {
             int32_t nom = (int32_t)llround(w->next_analysis_pos);
             if (nom < 0) nom = 0;
-            uint32_t needed = (uint32_t)nom + win + (w->initialized ? tol : 0u);
+            uint32_t needed = (uint32_t)nom +
+                              _fx_wsola_frame_need(!w->initialized, tempo_ratio);
             if (needed > w->in_count) {
                 break;
             }
@@ -220,8 +267,7 @@ TUNNER_FX_EXPORT uint32_t tunner_wsola_process_stereo(
                 is_first_frame = 1;
                 opt = 0;
             } else {
-                uint32_t analysis_advance = (uint32_t)llround((double)hop * tempo_ratio);
-                if (analysis_advance == 0u) analysis_advance = 1u;
+                uint32_t analysis_advance = _fx_wsola_advance(tempo_ratio);
                 uint32_t transient_pos = 0u;
                 uint32_t transient_end = (uint32_t)nom + analysis_advance;
                 if (transient_end > w->in_count) transient_end = w->in_count;

@@ -45,8 +45,8 @@ class MemoryDjDeckAudioPlayer
 
   bool delayActiveA = false;
   bool delayActiveB = false;
-  int delaySamplesA = 0;
-  int delaySamplesB = 0;
+  double delaySecondsA = 0.0;
+  double delaySecondsB = 0.0;
 
   DjBeatFxType beatFxTypeA = DjBeatFxType.echo;
   DjBeatFxType beatFxTypeB = DjBeatFxType.echo;
@@ -167,8 +167,10 @@ class MemoryDjDeckAudioPlayer
   Future<void> setDeckPlaybackRate(String deckId, double rate) async {
     if (deckId.toUpperCase() == 'A') {
       playbackRateA = rate.clamp(0.2, 3.0);
+      tempoRatioA = rate;
     } else {
       playbackRateB = rate.clamp(0.2, 3.0);
+      tempoRatioB = rate;
     }
   }
 
@@ -215,16 +217,16 @@ class MemoryDjDeckAudioPlayer
   Future<void> setDeckDelay(
     String deckId, {
     required bool active,
-    required int delaySamples,
+    required double delaySeconds,
     double feedback = 0.40,
     double dryWet = 0.35,
   }) async {
     if (deckId.toUpperCase() == 'A') {
       delayActiveA = active;
-      delaySamplesA = delaySamples;
+      delaySecondsA = delaySeconds;
     } else {
       delayActiveB = active;
-      delaySamplesB = delaySamples;
+      delaySecondsB = delaySeconds;
     }
   }
 
@@ -279,10 +281,12 @@ class MemoryDjDeckAudioPlayer
     if (deckId.toUpperCase() == 'A') {
       keyLockA = keyLock;
       tempoRatioA = tempoRatio;
+      playbackRateA = tempoRatio.clamp(0.2, 3.0);
       pitchSemitonesA = pitchSemitones;
     } else {
       keyLockB = keyLock;
       tempoRatioB = tempoRatio;
+      playbackRateB = tempoRatio.clamp(0.2, 3.0);
       pitchSemitonesB = pitchSemitones;
     }
   }

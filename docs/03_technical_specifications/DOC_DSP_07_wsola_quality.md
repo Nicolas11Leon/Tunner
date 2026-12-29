@@ -2,7 +2,7 @@
 
 - **Estado:** Draft
 - **Fecha de Creación:** 2026-12-13
-- **Última Modificación:** 2026-12-13
+- **Última Modificación:** 2026-12-28
 - **Fase Asociada:** Fase 4
 - **Autor / Revisor Principal:** Tunner engineering
 
@@ -33,7 +33,7 @@ Las tolerancias no se fijan antes de ejecutar la línea base: se derivarán del 
 
 ### 3.1 Requerimientos verificables
 
-- **REQ-01:** mantener soporte de `tempo_ratio` `[0.5, 2.0]`, acotando valores no finitos según el contrato existente.
+- **REQ-01:** admitir `tempo_ratio` `[0.25, 4.0]`, acotando valores no finitos. El tempo de la consola sigue en `[0.5, 2.0]`; los extremos solo se dan al combinarlo con la tonalidad (ADR 0365). Fuera de `[0.5, 2.0]` la calidad no está caracterizada.
 - **REQ-02:** preservar el tono en señales estacionarias y la duración aproximada en ratios 0.5, 0.85, 1.15 y 2.0.
 - **REQ-03:** seleccionar coincidencias WSOLA con correlación normalizada conjunta de ambos canales y preservar sus tonos relativos; la prueba estéreo mide ambos canales dentro de ±10 Hz y balance RMS L/R con tolerancia ±0.15.
 - **REQ-04:** conservar estado entre llamadas parciales y permitir cambios de ratio sin reiniciar buffers.
@@ -53,6 +53,10 @@ No se añaden entidades Dart: el contrato de tempo y pitch pertenece al procesad
 ### 4.2 Infraestructura
 
 Evaluar y, si las métricas lo justifican, ajustar `native/engine/tunner_wsola.c`. El estado continúa preasignado por pista y el procesamiento permanece dentro del worker nativo existente. El motor de efectos se organiza en unidades C por responsabilidad: `tunner_dj_fx.c` (rampas/filtros/retardo), `tunner_resampler.c`, `tunner_wsola.c`, `tunner_freeverb.c` y `tunner_convolver.c`; `tunner_dj_fx_internal.h` concentra utilidades privadas compartidas. No introducir cálculo pesado en UI ni nuevas asignaciones por bloque.
+
+En las pistas, WSOLA es la primera etapa de la cadena de tempo y tono (`tunner_audio_engine_time_pitch.c`, ADR 0365) y el remuestreador la segunda. `tunner_wsola_input_needed` dice cuántas muestras faltan. Cada trama posterior a la primera exige `max(1024 + 256, avance)` muestras desde su posición nominal, para que la búsqueda de transitorios no dependa de cuántas haya en el búfer.
+
+Un bloque del motor con la cadena completa a tempo 1,05 cuesta 470 ns por muestra con bloqueo y 483 sin él. A tempo 1, sin la cadena, cuesta 164. El detalle y las condiciones de la medida están en DOC-A2-US-4.8, sección 4.3.
 
 ### 4.3 Presentación
 

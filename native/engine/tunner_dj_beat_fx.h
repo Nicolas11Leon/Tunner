@@ -43,6 +43,7 @@ typedef struct TunnerDjBeatFx {
     float param;
 
     TunnerFxRamp wet_ramp;
+    TunnerFxDelayTap echo_tap;
 
     /* Ring buffer compartido para Echo, Flanger y Vinyl Brake */
     uint32_t write_idx;

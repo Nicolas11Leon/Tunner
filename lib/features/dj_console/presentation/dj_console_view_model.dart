@@ -321,6 +321,7 @@ class DjConsoleViewModel extends ChangeNotifier {
   void setBeatGrid(String deckId, DjBeatGrid grid) {
     if (!grid.isValid) return;
     _ctx.orchestrator.setBeatGrid(deckId, grid);
+    _ctx.syncDeckTempoEffects(deckId);
     final deck = deckId == 'A' ? deckA : deckB;
     final path = deck.audioPath;
     if (path != null && path.isNotEmpty) {
