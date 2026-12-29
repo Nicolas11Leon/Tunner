@@ -168,7 +168,10 @@ class StudioCompositionRoot {
         (workspaceRootOverride != null
             ? () async => workspaceRootOverride
             : null);
-    final dspBridge = NativeDspFfiBridge();
+    final audioTranscoder = FfmpegAudioTranscoderService(
+      logger: effectiveLogger,
+    );
+    final dspBridge = NativeDspFfiBridge(logger: effectiveLogger);
     final dspChain = StudioMasterDspChain(bridge: dspBridge);
 
     NativeAudioEngineFfi? nativeEngine;
@@ -203,15 +206,15 @@ class StudioCompositionRoot {
                       nativeEngine: nativeEngine,
                       sequencer: nativeSeq,
                       autoStartDuplex: autoStartNativeDuplex,
-                      audioTranscoder: const FfmpegAudioTranscoderService(),
-                      logger: StudioDebugLogger.instance,
+                      audioTranscoder: audioTranscoder,
+                      logger: effectiveLogger,
                     )
                   : StudioAudioEngine()));
     final IStudioAudioInputEngine inEngine =
         audioInputEngine ??
         (disablePlatformPlugins
             ? MemoryStudioAudioInputEngine()
-            : StudioAudioInputEngine(logger: StudioDebugLogger.instance));
+            : StudioAudioInputEngine(logger: effectiveLogger));
     final matrixService = StudioAudioDeviceMatrixService(
       outputEngine: outEngine,
       inputEngine: inEngine,
@@ -222,10 +225,11 @@ class StudioCompositionRoot {
         rootDirectoryProvider: effectiveRootDirProvider,
         logger: effectiveLogger,
       ),
+      logger: effectiveLogger,
     );
     final synthService = AudioSynthesizerService(
       audioEngine: outEngine,
-      audioTranscoder: const FfmpegAudioTranscoderService(),
+      audioTranscoder: audioTranscoder,
       disablePlatformPlugin: disablePlatformPlugins,
       useNativeAudioEngine: effectiveUseNative,
       nativeAudioEngine: nativeEngine,
@@ -288,7 +292,7 @@ class StudioCompositionRoot {
     return StudioCompositionRoot._(
       logger: effectiveLogger,
       platformFileGateway: fileGateway,
-      audioTranscoder: const FfmpegAudioTranscoderService(),
+      audioTranscoder: audioTranscoder,
       nativeDspBridge: dspBridge,
       masterDspChain: dspChain,
       audioEngine: outEngine,
