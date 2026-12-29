@@ -30,6 +30,7 @@ Antes de escribir tu primera línea de código, te pedimos familiarizarte con nu
    * Todo nuevo desarrollo debe acompañarse de pruebas unitarias o de integración.
    * La suite de pruebas debe pasar al 100% (`flutter test`).
    * Cero errores y cero advertencias en el análisis estático (`flutter analyze`).
+6. **Código conectado:** todo archivo nuevo de `lib/` debe usarse desde la app o desde el MCP. Una prueba (`test/core/architecture/unused_code/unused_code_test.dart`) lo comprueba; los casos anteriores están en la lista de excepciones `test/core/architecture/unused_code/unused_code_list.txt`, que solo puede reducirse.
 
 ---
 
