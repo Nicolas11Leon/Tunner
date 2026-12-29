@@ -88,6 +88,32 @@ void main() {
       expect(engine.readMeters().processedFrames, greaterThanOrEqualTo(0));
     });
 
+    test('rejects a second renderer while the device renders the graph', () {
+      if (!engine.isNativeAvailable || !engine.hasMiniaudio) return;
+      final left = Float32List(128)..fillRange(0, 128, 0.5);
+      final right = Float32List(128)..fillRange(0, 128, 0.5);
+      final stereo = Float32List(256)..fillRange(0, 256, 0.5);
+      // Sin tarjeta de sonido, miniaudio abre su dispositivo nulo.
+      if (engine.startPlayback() != 0) {
+        markTestSkipped('No playback device available');
+        return;
+      }
+
+      expect(engine.renderBlock(leftOut: left, rightOut: right), -4);
+      expect(
+        engine.renderBlockInterleaved(stereoOut: stereo, frameCount: 128),
+        -4,
+      );
+      expect([...left, ...right, ...stereo], everyElement(0.5));
+
+      engine.stopDuplex();
+      expect(engine.renderBlock(leftOut: left, rightOut: right), 0);
+      expect(
+        engine.renderBlockInterleaved(stereoOut: stereo, frameCount: 128),
+        0,
+      );
+    });
+
     test('file decoder and stream errors return safe results', () {
       expect(engine.decodeAudioMemory(Uint8List(0)), isNull);
       expect(engine.decodeAudioFile(''), isNull);
