@@ -6,7 +6,7 @@
 - **Épica, fase y carril:** [EST-E01 (#1536)](https://github.com/Nicolas11Leon/Tunner/issues/1536) · EST Fase 0 · Carril Plataforma
 - **Tipo:** Historia
 - **Estado:** Pruebas
-- **PR:** pendiente
+- **PR:** [#1646](https://github.com/Nicolas11Leon/Tunner/pull/1646)
 - **ADR y casos de uso relacionados:** [ADR 0368](../../04_adrs/0368_todo_archivo_nuevo_se_usa.md). No hay caso de uso: es una comprobación del repositorio, no una función de la app.
 
 ---
