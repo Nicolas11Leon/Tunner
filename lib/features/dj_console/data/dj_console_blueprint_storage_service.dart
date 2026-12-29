@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../../core/logging/domain/i_studio_logger.dart';
-import '../../../core/logging/infrastructure/studio_debug_logger.dart';
 import 'dj_console_file_codec.dart';
 import 'headless_dj_console_blueprint_storage_service.dart';
 
@@ -12,7 +11,7 @@ export 'headless_dj_console_blueprint_storage_service.dart';
 /// Adaptador Flutter para persistencia de consolas emuladas creadas por el usuario.
 ///
 /// Delega en [HeadlessDjConsoleBlueprintStorageService] e inyecta por defecto
-/// `getApplicationDocumentsDirectory()` (en plataformas no Web) y [StudioDebugLogger].
+/// `getApplicationDocumentsDirectory()` (en plataformas no Web) y un registrador mudo.
 class DjConsoleBlueprintStorageService
     extends HeadlessDjConsoleBlueprintStorageService {
   DjConsoleBlueprintStorageService({
@@ -25,9 +24,9 @@ class DjConsoleBlueprintStorageService
          documentsPathProvider:
              documentsPathProvider ??
              () => _defaultFlutterDocumentsPath(
-               logger ?? StudioDebugLogger.instance,
+               logger ?? const NoOpStudioLogger(),
              ),
-         logger: logger ?? StudioDebugLogger.instance,
+         logger: logger ?? const NoOpStudioLogger(),
        );
 
   static Future<String?> _defaultFlutterDocumentsPath(

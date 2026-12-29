@@ -3,13 +3,12 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 
 import '../../../core/logging/domain/i_studio_logger.dart';
-import '../../../core/logging/infrastructure/studio_debug_logger.dart';
 import 'atomic_json_file_persistence_service.dart';
 
 /// Adaptador Flutter de infraestructura para persistencia local offline atomica en JSON.
 ///
 /// Delega toda la logica de E/S atomica en [AtomicJsonFilePersistenceService] (Pure Dart)
-/// e inyecta por defecto `getApplicationDocumentsDirectory()` y [StudioDebugLogger].
+/// e inyecta por defecto `getApplicationDocumentsDirectory()` y un registrador mudo.
 class JsonLocalPersistenceService extends AtomicJsonFilePersistenceService {
   JsonLocalPersistenceService({
     Future<String> Function()? documentsPathProvider,
@@ -19,9 +18,9 @@ class JsonLocalPersistenceService extends AtomicJsonFilePersistenceService {
   }) : super(
          directoryPathProvider: () => _documentsPathWithFallback(
            documentsPathProvider ?? _applicationDocumentsPath,
-           logger ?? StudioDebugLogger.instance,
+           logger ?? const NoOpStudioLogger(),
          ),
-         logger: logger ?? StudioDebugLogger.instance,
+         logger: logger ?? const NoOpStudioLogger(),
        );
 
   static Future<String> _applicationDocumentsPath() async =>

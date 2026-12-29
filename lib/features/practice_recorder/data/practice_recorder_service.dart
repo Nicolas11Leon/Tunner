@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:record/record.dart';
 import '../../../core/audio/domain/i_studio_audio_input_engine.dart';
-import '../../../core/logging/infrastructure/studio_debug_logger.dart';
+import '../../../core/logging/domain/i_studio_logger.dart';
 import '../domain/i_practice_recorder_service.dart';
 
 /// Implementación de infraestructura para la grabación de audio de práctica utilizando el plugin [AudioRecorder].
@@ -51,13 +51,16 @@ class PracticeRecorderService
   final StreamController<double> _amplitudeController =
       StreamController<double>.broadcast();
   Timer? _amplitudeTimer;
+  final IStudioLogger _logger;
 
   PracticeRecorderService({
     AudioRecorder? recorder,
     AudioRecorder Function()? recorderFactory,
     bool disablePlatformPlugin = false,
     bool isUsingNativeEngine = false,
-  }) : _injectedRecorder = recorder,
+    IStudioLogger logger = const NoOpStudioLogger(),
+  }) : _logger = logger,
+       _injectedRecorder = recorder,
        _recorderFactory = recorderFactory,
        _disablePlatformPlugin = disablePlatformPlugin,
        _isUsingNativeEngine = isUsingNativeEngine,
@@ -104,7 +107,7 @@ class PracticeRecorderService
         }
         _amplitudeController.add(normalized);
       } catch (e, st) {
-        StudioDebugLogger.instance.warning(
+        _logger.warning(
           'PracticeRecorderService',
           'Amplitude polling failed while recording',
           error: e,
@@ -148,7 +151,7 @@ class PracticeRecorderService
       final bytes = await file.readAsBytes();
       return bytes.isEmpty ? null : bytes;
     } catch (e, st) {
-      StudioDebugLogger.instance.warning(
+      _logger.warning(
         'PracticeRecorderService',
         'Error leyendo bytes WAV de toma grabada: $trimmed',
         error: e,

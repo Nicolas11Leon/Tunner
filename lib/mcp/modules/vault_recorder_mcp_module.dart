@@ -1,4 +1,3 @@
-import '../../features/media_vault/data/universal_media_io_service.dart';
 import '../../features/media_vault/domain/i_media_io_port.dart';
 import '../../features/practice_recorder/domain/multitrack_session_entity.dart';
 import '../../features/practice_recorder/domain/practice_recording_entity.dart';
@@ -20,7 +19,7 @@ class VaultRecorderMcpModule implements IMcpFeatureModule {
 
   VaultRecorderMcpModule(
     TunnerHeadlessFacade facade, {
-    IMediaIoService mediaIoService = const UniversalMediaIoService(),
+    IMediaIoService? mediaIoService,
     SpectralComparatorService spectralComparator =
         const SpectralComparatorService(),
     MultiTrackSessionEntity? initialSession,

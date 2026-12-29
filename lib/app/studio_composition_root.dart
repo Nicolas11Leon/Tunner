@@ -209,7 +209,7 @@ class StudioCompositionRoot {
                       audioTranscoder: audioTranscoder,
                       logger: effectiveLogger,
                     )
-                  : StudioAudioEngine()));
+                  : StudioAudioEngine(logger: effectiveLogger)));
     final IStudioAudioInputEngine inEngine =
         audioInputEngine ??
         (disablePlatformPlugins
@@ -235,6 +235,7 @@ class StudioCompositionRoot {
       nativeAudioEngine: nativeEngine,
       nativeSequencer: nativeSeq,
       autoStartNativeDuplex: autoStartNativeDuplex,
+      logger: effectiveLogger,
     );
     final clockService = StudioMasterClockService(initialBpm: 120.0);
     final diskRepo =
@@ -244,6 +245,7 @@ class StudioCompositionRoot {
           rootDirectoryProvider: rootDirectoryProvider,
           seedProvider: const StudioWorkspaceSeedProvider(),
           systemExplorerLauncher: const ProcessSystemExplorerLauncher(),
+          logger: effectiveLogger,
         );
     final fsService = StudioWorkspaceFileSystemService(
       fileSystemRepository: diskRepo,
@@ -355,6 +357,7 @@ class StudioCompositionRoot {
       pitchService: PitchDetectorService(
         inputEngine: audioInputEngine,
         disablePlatformPlugin: _disablePlatformPlugins,
+        logger: logger,
       ),
       metronomeService:
           nativeSequencer != null &&
@@ -367,11 +370,13 @@ class StudioCompositionRoot {
       recorderService: PracticeRecorderService(
         disablePlatformPlugin: _disablePlatformPlugins,
         isUsingNativeEngine: audioSynthesizerService.isUsingNativeEngine,
+        logger: logger,
       ),
       persistenceService: JsonLocalPersistenceService(
         documentsPathProvider: platformFileGateway.getDocumentsDirectoryPath,
+        logger: logger,
       ),
-      scoreImporterService: const UniversalScoreImporterService(),
+      scoreImporterService: UniversalScoreImporterService(logger: logger),
       omrRecognitionOptionsStore: JsonOmrRecognitionOptionsStore(
         directoryProvider: () async =>
             Directory(await platformFileGateway.getDocumentsDirectoryPath()),
@@ -404,6 +409,7 @@ class StudioCompositionRoot {
   DjConsoleViewModel createDjConsoleViewModel() {
     final userSettingsPersistence = JsonLocalPersistenceService(
       documentsPathProvider: platformFileGateway.getDocumentsDirectoryPath,
+      logger: logger,
     );
     return DjConsoleViewModel(
       deckAudioPlayer: DjDeckAudioService(
@@ -416,11 +422,11 @@ class StudioCompositionRoot {
       ),
       audioSynthesizer: audioSynthesizerService,
       fileSystemRepository: fileSystemService.fileSystemRepository,
-      persistenceService: DjKeymapPersistenceService(),
+      persistenceService: DjKeymapPersistenceService(logger: logger),
       hotCueStore: LocalDjHotCueStore(),
       trackCache: LocalDjTrackAnalysisCache(),
       fileGateway: platformFileGateway,
-      blueprintStorageService: DjConsoleBlueprintStorageService(),
+      blueprintStorageService: DjConsoleBlueprintStorageService(logger: logger),
       audioTranscoder: audioTranscoder,
       loadJogSensitivity: () async =>
           (await userSettingsPersistence.loadSettings()).jogSensitivity,
@@ -443,7 +449,11 @@ class StudioCompositionRoot {
         matrix: () => audioMatrixService.matrix,
         storage: fileSystemService.fileSystemRepository,
       ),
-      ioService: UniversalMediaIoService(audioTranscoder: audioTranscoder),
+      ioService: UniversalMediaIoService(
+        audioTranscoder: audioTranscoder,
+        scoreImporter: UniversalScoreImporterService(logger: logger),
+        logger: logger,
+      ),
       fileGateway: platformFileGateway,
       fileSystemRepository: fileSystemService.fileSystemRepository,
       waveformCache: MediaVaultWaveformCache(

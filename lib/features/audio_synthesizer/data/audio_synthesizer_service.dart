@@ -9,7 +9,7 @@ import '../../../core/audio/domain/offline_wav_decoder.dart';
 import '../../../core/audio/infrastructure/memory_studio_audio_engine.dart';
 import '../../../core/audio/infrastructure/studio_audio_channel.dart';
 import '../../../core/audio/infrastructure/studio_audio_engine.dart';
-import '../../../core/logging/infrastructure/studio_debug_logger.dart';
+import '../../../core/logging/domain/i_studio_logger.dart';
 import '../domain/i_audio_synthesizer_service.dart';
 import '../domain/pcm_wav_synthesizer.dart';
 import 'native_audio_engine_ffi.dart';
@@ -43,6 +43,7 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
   final bool _ownsDiapason;
   final bool _ownsNote;
   final bool _ownsDrone;
+  final IStudioLogger _logger;
 
   // Buffers PCM pre-calculados en memoria RAM para el fallback legacy.
   Uint8List? _downbeatBytes;
@@ -66,6 +67,7 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
     NativeAudioEngineFfi? nativeAudioEngine,
     NativeSequencerFfi? nativeSequencer,
     bool autoStartNativeDuplex = false,
+    IStudioLogger logger = const NoOpStudioLogger(),
   }) {
     final resolvedTranscoder =
         audioTranscoder ?? const NoOpAudioTranscoderPort();
@@ -144,26 +146,38 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
         nativeEngine: resolvedNativeEngine,
         sequencer: resolvedSequencer,
         autoStartDuplex: autoStartNativeDuplex,
+        logger: logger,
       );
     } else if (disablePlatformPlugin) {
       resolvedEngine = MemoryStudioAudioEngine();
     } else {
-      resolvedEngine = StudioAudioEngine();
+      resolvedEngine = StudioAudioEngine(logger: logger);
     }
 
-    final useCustomClick =
-        !activeNative &&
-        (clickPlayer != null || (audioEngine == null && playerFactory != null));
-    final useCustomDiapason =
-        !activeNative &&
-        (diapasonPlayer != null ||
-            (audioEngine == null && playerFactory != null));
-    final useCustomNote =
-        !activeNative &&
-        (notePlayer != null || (audioEngine == null && playerFactory != null));
-    final useCustomDrone =
-        !activeNative &&
-        (dronePlayer != null || (audioEngine == null && playerFactory != null));
+    // Cada canal es propio si recibe un reproductor; si no, es del motor.
+    ({IStudioAudioChannel channel, bool owned}) resolveChannel(
+      String id,
+      AudioPlayer? player,
+    ) {
+      final owned =
+          !activeNative &&
+          (player != null || (audioEngine == null && playerFactory != null));
+      final channel = owned
+          ? StudioAudioChannel(
+              channelId: id,
+              injectedPlayer: player,
+              playerFactory: playerFactory,
+              disablePlatformPlugin: disablePlatformPlugin,
+              logger: logger,
+            )
+          : resolvedEngine.getChannel(id);
+      return (channel: channel, owned: owned);
+    }
+
+    final click = resolveChannel('metronome_click', clickPlayer);
+    final diapason = resolveChannel('tuning_diapason', diapasonPlayer);
+    final note = resolveChannel('instrument_note', notePlayer);
+    final drone = resolveChannel('harmonic_drone', dronePlayer);
 
     return AudioSynthesizerService._(
       audioEngine: resolvedEngine,
@@ -175,43 +189,16 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
       ownsNativeSequencer: ownsNativeSequencer,
       useNativeAudioEngine: useNativeAudioEngine,
       isUsingNativeEngine: activeNative,
-      clickChannel: useCustomClick
-          ? StudioAudioChannel(
-              channelId: 'metronome_click',
-              injectedPlayer: clickPlayer,
-              playerFactory: playerFactory,
-              disablePlatformPlugin: disablePlatformPlugin,
-            )
-          : resolvedEngine.getChannel('metronome_click'),
-      ownsClick: useCustomClick,
-      diapasonChannel: useCustomDiapason
-          ? StudioAudioChannel(
-              channelId: 'tuning_diapason',
-              injectedPlayer: diapasonPlayer,
-              playerFactory: playerFactory,
-              disablePlatformPlugin: disablePlatformPlugin,
-            )
-          : resolvedEngine.getChannel('tuning_diapason'),
-      ownsDiapason: useCustomDiapason,
-      noteChannel: useCustomNote
-          ? StudioAudioChannel(
-              channelId: 'instrument_note',
-              injectedPlayer: notePlayer,
-              playerFactory: playerFactory,
-              disablePlatformPlugin: disablePlatformPlugin,
-            )
-          : resolvedEngine.getChannel('instrument_note'),
-      ownsNote: useCustomNote,
-      droneChannel: useCustomDrone
-          ? StudioAudioChannel(
-              channelId: 'harmonic_drone',
-              injectedPlayer: dronePlayer,
-              playerFactory: playerFactory,
-              disablePlatformPlugin: disablePlatformPlugin,
-            )
-          : resolvedEngine.getChannel('harmonic_drone'),
-      ownsDrone: useCustomDrone,
+      clickChannel: click.channel,
+      ownsClick: click.owned,
+      diapasonChannel: diapason.channel,
+      ownsDiapason: diapason.owned,
+      noteChannel: note.channel,
+      ownsNote: note.owned,
+      droneChannel: drone.channel,
+      ownsDrone: drone.owned,
       audioTranscoder: resolvedTranscoder,
+      logger: logger,
     );
   }
 
@@ -234,7 +221,9 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
     required bool ownsNote,
     required IStudioAudioChannel droneChannel,
     required bool ownsDrone,
-  }) : _audioEngine = audioEngine,
+    required IStudioLogger logger,
+  }) : _logger = logger,
+       _audioEngine = audioEngine,
        _soundFontSynthesizer = soundFontSynthesizer,
        _audioTranscoder = audioTranscoder,
        _ownsEngine = ownsEngine,
@@ -283,6 +272,9 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
 
   @override
   double get activeDiapasonFrequency => _activeDiapasonFrequency;
+
+  void _warn(String msg, Object e, StackTrace st) =>
+      _logger.warning('AudioSynthesizerService', msg, error: e, stackTrace: st);
 
   void _ensureNativeDuplexIfConfigured() {
     final engine = _audioEngine;
@@ -386,12 +378,7 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
       await _clickChannel.loadSource(bytes: bytes, loop: false, title: 'Click');
       await _clickChannel.play();
     } catch (e, st) {
-      StudioDebugLogger.instance.warning(
-        'AudioSynthesizerService',
-        'Error emitiendo clic de metronomo',
-        error: e,
-        stackTrace: st,
-      );
+      _warn('Error emitiendo clic de metronomo', e, st);
     }
   }
 
@@ -437,12 +424,7 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
       );
       await _diapasonChannel.play();
     } catch (e, st) {
-      StudioDebugLogger.instance.warning(
-        'AudioSynthesizerService',
-        'Error iniciando tono de diapason',
-        error: e,
-        stackTrace: st,
-      );
+      _warn('Error iniciando tono de diapason', e, st);
     }
   }
 
@@ -468,12 +450,7 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
     try {
       await _diapasonChannel.stop();
     } catch (e, st) {
-      StudioDebugLogger.instance.warning(
-        'AudioSynthesizerService',
-        'Error deteniendo diapason',
-        error: e,
-        stackTrace: st,
-      );
+      _warn('Error deteniendo diapason', e, st);
     }
   }
 
@@ -523,12 +500,7 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
       );
       await _noteChannel.play();
     } catch (e, st) {
-      StudioDebugLogger.instance.warning(
-        'AudioSynthesizerService',
-        'Error reproduciendo nota musical',
-        error: e,
-        stackTrace: st,
-      );
+      _warn('Error reproduciendo nota musical', e, st);
     }
   }
 
@@ -582,12 +554,7 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
           trackIndex: NativeAudioEngineFfi.trackPcmClips,
         );
       } catch (e, st) {
-        StudioDebugLogger.instance.warning(
-          'AudioSynthesizerService',
-          'Error decodificando PCM WAV para motor nativo',
-          error: e,
-          stackTrace: st,
-        );
+        _warn('Error decodificando PCM WAV para motor nativo', e, st);
       }
       return;
     }
@@ -602,12 +569,7 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
       );
       await _noteChannel.play();
     } catch (e, st) {
-      StudioDebugLogger.instance.warning(
-        'AudioSynthesizerService',
-        'Error emitiendo audio PCM WAV',
-        error: e,
-        stackTrace: st,
-      );
+      _warn('Error emitiendo audio PCM WAV', e, st);
     }
   }
 
@@ -644,12 +606,7 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
           );
         }
       } catch (e, st) {
-        StudioDebugLogger.instance.warning(
-          'AudioSynthesizerService',
-          'Error iniciando bucle de dron en motor nativo',
-          error: e,
-          stackTrace: st,
-        );
+        _warn('Error iniciando bucle de dron en motor nativo', e, st);
       }
       return;
     }
@@ -664,12 +621,7 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
       );
       await _droneChannel.play();
     } catch (e, st) {
-      StudioDebugLogger.instance.warning(
-        'AudioSynthesizerService',
-        'Error iniciando bucle de dron',
-        error: e,
-        stackTrace: st,
-      );
+      _warn('Error iniciando bucle de dron', e, st);
     }
   }
 
@@ -689,12 +641,7 @@ class AudioSynthesizerService implements IAudioSynthesizerService {
     try {
       await _droneChannel.stop();
     } catch (e, st) {
-      StudioDebugLogger.instance.warning(
-        'AudioSynthesizerService',
-        'Error deteniendo dron',
-        error: e,
-        stackTrace: st,
-      );
+      _warn('Error deteniendo dron', e, st);
     }
   }
 

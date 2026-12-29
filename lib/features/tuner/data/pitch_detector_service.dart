@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import 'package:record/record.dart';
 import '../../../core/audio/domain/audio_pcm_frame.dart';
 import '../../../core/audio/infrastructure/ffi/native_dsp_ffi_bridge.dart';
-import '../../../core/logging/infrastructure/studio_debug_logger.dart';
+import '../../../core/logging/domain/i_studio_logger.dart';
 import '../../../core/audio/domain/i_studio_audio_input_engine.dart';
 import '../../../core/audio/infrastructure/memory_studio_audio_input_engine.dart';
 import '../../../core/audio/infrastructure/studio_audio_input_engine.dart';
@@ -17,6 +17,7 @@ import '../domain/instrument_acoustic_filter.dart';
 import '../domain/microphone_calibration_models.dart';
 import '../domain/pitch_analysis_pipeline.dart';
 import '../domain/tuner_dsp_constants.dart';
+import 'dsp_worker_logger.dart';
 import 'native_spectrum_worker.dart';
 import 'pitch_detector_payload.dart';
 import 'pitch_silence_sleep_controller.dart';
@@ -27,6 +28,7 @@ import 'pitch_silence_sleep_controller.dart';
 class PitchDetectorService implements IPitchDetectorService {
   final IStudioAudioInputEngine _inputEngine;
   final bool _ownsInputEngine;
+  final IStudioLogger _logger;
   StreamSubscription<AudioPcmFrame>? _audioSubscription;
   bool _isRecording = false;
 
@@ -104,7 +106,9 @@ class PitchDetectorService implements IPitchDetectorService {
       microseconds: TunerDspConstants.maxBacklogFrameAgeMicros,
     ),
     int maxInFlightBacklogFrames = TunerDspConstants.maxInFlightBacklogFrames,
+    IStudioLogger logger = const NoOpStudioLogger(),
   }) : _ownsInputEngine = inputEngine == null,
+       _logger = logger,
        _handshakeTimeout = handshakeTimeout,
        _workerEntryPointOverride = workerEntryPointOverride,
        _nativeLibraryPath = nativeLibraryPath,
@@ -119,6 +123,7 @@ class PitchDetectorService implements IPitchDetectorService {
                    injectedRecorder: audioRecorder,
                    recorderFactory: recorderFactory,
                    disablePlatformPlugin: disablePlatformPlugin,
+                   logger: logger,
                  ));
 
   @override
@@ -140,6 +145,14 @@ class PitchDetectorService implements IPitchDetectorService {
   InstrumentAcousticFilterConfig get activeInstrumentFilter =>
       _activeInstrumentFilter;
   String get selectedDeviceId => _selectedDeviceId;
+
+  void _warn(String message, [Object? error, StackTrace? stackTrace]) =>
+      _logger.warning(
+        'PitchDetectorService',
+        message,
+        error: error,
+        stackTrace: stackTrace,
+      );
 
   Future<void> _startDspWorker({required int generation}) async {
     final fromWorkerPort = ReceivePort();
@@ -196,27 +209,21 @@ class PitchDetectorService implements IPitchDetectorService {
           : null;
       _lastCaptureError = err;
       onCaptureError?.call(err, st);
-      StudioDebugLogger.instance.warning(
-        'PitchDetectorService',
-        'DSP Isolate reported error: $err',
-        error: err,
-        stackTrace: st,
-      );
+      _warn('DSP Isolate reported error: $err', err, st);
       _handleIsolateCrash(generation: generation);
     });
 
     _exitSubscription = exitPort.listen((_) {
       if (_isStopping || generation != _startGeneration) return;
-      StudioDebugLogger.instance.warning(
-        'PitchDetectorService',
-        'DSP Isolate exited unexpectedly.',
-      );
+      _warn('DSP Isolate exited unexpectedly.');
       _handleIsolateCrash(generation: generation);
     });
 
     fromWorkerPort.listen((message) {
       if (generation != _startGeneration) return;
-      if (message is SendPort) {
+      if (message is DspWorkerLogMessage) {
+        message.writeTo(_logger);
+      } else if (message is SendPort) {
         _toWorkerPort = message;
         _toWorkerPort!.send(_activeProfile);
         _toWorkerPort!.send(_activeInstrumentFilter);
@@ -331,10 +338,7 @@ class PitchDetectorService implements IPitchDetectorService {
     }
     _isRestartingWorker = true;
     _isolateRestartCount++;
-    StudioDebugLogger.instance.warning(
-      'PitchDetectorService',
-      'Restarting crashed DSP Isolate (attempt $_isolateRestartCount)...',
-    );
+    _warn('Restarting crashed DSP Isolate (attempt $_isolateRestartCount)...');
 
     _cleanupWorkerPorts();
     _dspIsolate?.kill(priority: Isolate.immediate);
@@ -369,6 +373,7 @@ class PitchDetectorService implements IPitchDetectorService {
     final workerReceivePort = ReceivePort();
     final bridge = NativeDspFfiBridge(
       customLibraryPath: init.nativeLibraryPath,
+      logger: DspWorkerLogger(toMainPort),
     );
     final spectrumWorker = init.useNativeSpectrumWorker
         ? createNativeSpectrumWorker(libraryPath: init.nativeLibraryPath)
@@ -505,12 +510,7 @@ class PitchDetectorService implements IPitchDetectorService {
         return display;
       }).toList();
     } catch (e, st) {
-      StudioDebugLogger.instance.warning(
-        'PitchDetectorService',
-        'Error enumerando dispositivos de entrada',
-        error: e,
-        stackTrace: st,
-      );
+      _warn('Error enumerando dispositivos de entrada', e, st);
       return [];
     }
   }
@@ -603,18 +603,13 @@ class PitchDetectorService implements IPitchDetectorService {
         onError: (Object error, StackTrace st) {
           _lastCaptureError = error;
           onCaptureError?.call(error, st);
-          StudioDebugLogger.instance.warning(
-            'PitchDetectorService',
-            'Error en el flujo de audio de entrada',
-            error: error,
-            stackTrace: st,
-          );
+          _warn('Error en el flujo de audio de entrada', error, st);
         },
       );
     } catch (e, st) {
       _lastCaptureError = e;
       onCaptureError?.call(e, st);
-      StudioDebugLogger.instance.error(
+      _logger.error(
         'PitchDetectorService',
         'Error al inicializar microfono y DSP Isolate',
         error: e,
@@ -671,11 +666,10 @@ class PitchDetectorService implements IPitchDetectorService {
         try {
           await shutdownAck.first.timeout(const Duration(seconds: 3));
         } on TimeoutException catch (error, stackTrace) {
-          StudioDebugLogger.instance.warning(
-            'PitchDetectorService',
+          _warn(
             'DSP worker shutdown acknowledgement timed out: $error',
-            error: error,
-            stackTrace: stackTrace,
+            error,
+            stackTrace,
           );
         }
       } else {
