@@ -17,6 +17,7 @@ import 'package:tunner/core/packaging/infrastructure/tunner_package_codec_servic
 import 'package:tunner/core/theme/tunner_theme.dart';
 import 'package:tunner/features/audio_synthesizer/data/soundfont_synthesizer_service.dart';
 import 'package:tunner/features/audio_synthesizer/domain/i_audio_synthesizer_service.dart';
+import 'package:tunner/features/audio_synthesizer/domain/sf2/sf2_models.dart';
 import 'package:tunner/features/audio_synthesizer/domain/sf2/sf2_parser.dart';
 import 'package:tunner/features/media_vault/data/timeline_mixdown_isolate_helper.dart';
 import 'package:tunner/features/media_vault/data/universal_media_io_service.dart';
@@ -39,6 +40,7 @@ import 'package:tunner/features/tuner_viewmodel.dart';
 
 import '../../helpers/event_loop_liveness.dart';
 import '../../helpers/synthetic_sf2_builder.dart';
+import '../../helpers/thread_cpu_time.dart';
 
 class _FakePitchService extends IPitchDetectorService {
   @override
@@ -170,17 +172,25 @@ void main() {
         const parser = Sf2Parser();
 
         // 1. Even-aligned parse speed & bit-exact parity
-        final swEven = Stopwatch()..start();
-        final evenParsed = parser.parse(sf2Bytes);
-        swEven.stop();
+        late final Sf2SoundFont evenParsed;
+        final evenElapsed = threadCpuTime(
+          () => evenParsed = parser.parse(sf2Bytes),
+        );
 
         expect(evenParsed.soundFontName, equals('Medium Test Bank'));
         expect(evenParsed.presets.length, equals(1));
         expect(evenParsed.presets.first.patch, equals(46));
         expect(evenParsed.sampleData.length, equals(sampleCount));
+        // Un equipo rápido copia el banco en menos de 16 ms: el límite de abajo
+        // no lo vería. Compartir la memoria no depende del reloj.
+        expect(
+          evenParsed.sampleData.buffer,
+          sf2Bytes.buffer,
+          reason: 'Las muestras deben ser una vista de los bytes, no una copia',
+        );
         expect(evenParsed.sampleData, orderedEquals(expectedSamples));
         expect(
-          swEven.elapsedMilliseconds,
+          evenElapsed.inMilliseconds,
           lessThan(16),
           reason: 'Aligned Int16List.view parse should complete under 16ms',
         );
