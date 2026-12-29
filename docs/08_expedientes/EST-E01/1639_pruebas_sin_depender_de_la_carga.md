@@ -161,7 +161,7 @@ Se estropeó a propósito lo que comprueba cada prueba, un error cada vez:
 
 - [x] Se cumplen todos los puntos de «Hecho cuando».
 - [ ] CI está en verde.
-- [ ] Una persona lo usó en la app.
+- [x] Una persona lo usó en la app. No aplica: no cambia la app.
 - [x] Los textos nuevos están en español e inglés. No aplica: no hay textos de interfaz nuevos.
 - [x] No queda ninguna pieza terminada sin conectar.
 - [x] Los documentos relacionados están actualizados. No aplica: no cambia el comportamiento de la app.
