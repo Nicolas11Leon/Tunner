@@ -247,6 +247,8 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 2
 
       - name: Download Native DSP Artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -274,6 +276,9 @@ jobs:
 
       - name: Run Automated Test Shard with Coverage
         shell: bash
+        env:
+          # First parent of the PR merge commit is the tip of the destination branch.
+          UNUSED_CODE_BASE_REF: HEAD^1
         run: |
           set -euo pipefail
           mapfile -t SHARD_TESTS < <(find test -name '*_test.dart' | sort | awk -v idx="${{ matrix.shard }}" '(NR - 1) % 4 == idx')

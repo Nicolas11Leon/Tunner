@@ -66,6 +66,7 @@ La innovacion critica en Tunner es que la constitucion no depende de la buena vo
    - **Invariante `ARCH-07`:** Cero ciclos SCC en todo el monolito modular (verificado adicionalmente en `a2_us_8_1_shared_kernel_and_zero_scc_test.dart` tras la extraccion del Shared Kernel `lib/core/music_domain/`).
    - **Invariante `ARCH-09` (Pureza del Dominio):** Prohibe que cualquier archivo bajo `domain/` importe `package:flutter/*`, `dart:io`, `data/` o `infrastructure/` (reforzado por `a2_us_8_3_domain_infra_purity_test.dart` y `domain_purity_audit_test.dart`).
    - **Fronteras de Presentacion:** Prohibe saltos directos `presentation -> data` o `presentation -> infrastructure`, forzando la inversion de dependencias.
+   - **Codigo sin usar (`test/core/architecture/unused_code/unused_code_test.dart`):** Todo archivo de `lib/` debe alcanzarse desde `lib/main.dart` o desde `bin/`. Los casos anteriores estan en `unused_code_list.txt`, que solo puede reducirse; en CI se compara con la lista de la rama de destino (ADR 0368).
 2. **Gobernanza del Sistema de Diseño (`test/core/design_system/us_9_tokens_migration_test.dart`):**
    Escanea el repositorio completo para asegurar que la interfaz grafica utilice exclusivamente `StudioThemeScope.tokensOf(context)` y `StudioIcon` en los tres temas (`Obsidian Pro`, `Conservatory Ivory` y `OLED Monochrome`), bloqueando regresiones hacia `Icons.*` de Material o colores literales `Color(0x...)` fuera de la lista blanca estricta del catalogo de temas.
 3. **Higiene de Produccion y Control de Complejidad:**
