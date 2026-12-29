@@ -333,6 +333,7 @@ class NotationEditorMcpHandlers3 {
               ? 'voice'
               : (style == HarmonizationStyle.bass ? 'bass' : 'piano'),
           volume: 0.80,
+          scoreStaff: idx + 1,
         ),
       );
     }
@@ -399,7 +400,9 @@ class NotationEditorMcpHandlers3 {
     final updatedTracks = List<AudioTrack>.from(basePkg.tracks);
     final score = activeEntry.score;
 
-    final int bassStaff = includeBass ? updatedTracks.length + 1 : -1;
+    // Primer pentagrama libre: una pista puede ocupar más de uno (piano).
+    final freeStaff = math.max(score.staffCount, updatedTracks.length) + 1;
+    final int bassStaff = includeBass ? freeStaff : -1;
     if (includeBass) {
       updatedTracks.add(
         AudioTrack(
@@ -407,11 +410,14 @@ class NotationEditorMcpHandlers3 {
           title: 'Groove Bass (${style.wireName})',
           instrumentIcon: 'bass',
           volume: 0.85,
+          scoreStaff: bassStaff,
         ),
       );
     }
 
-    final int drumStaff = includeDrums ? updatedTracks.length + 1 : -1;
+    final int drumStaff = includeDrums
+        ? (includeBass ? bassStaff + 1 : freeStaff)
+        : -1;
     if (includeDrums) {
       updatedTracks.add(
         AudioTrack(
@@ -421,6 +427,7 @@ class NotationEditorMcpHandlers3 {
           volume: 0.85,
           midiChannel: 10,
           isPercussion: true,
+          scoreStaff: drumStaff,
         ),
       );
     }
@@ -445,7 +452,11 @@ class NotationEditorMcpHandlers3 {
       updatedMeasures.add(m.copyWith(notes: combined));
     }
 
-    final newStaffCount = math.max(score.staffCount, updatedTracks.length);
+    final newStaffCount = [
+      score.staffCount,
+      bassStaff,
+      drumStaff,
+    ].reduce(math.max);
     final updatedScore = score.copyWith(
       staffCount: newStaffCount,
       measures: updatedMeasures,

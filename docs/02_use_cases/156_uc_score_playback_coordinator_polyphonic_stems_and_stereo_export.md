@@ -64,9 +64,10 @@ sequenceDiagram
 
     Note over Musician,Exporter: Exportacion Master Estereo y Stems
     Musician->>Exporter: exportStemsAndMidi(...)
-    Exporter->>Mixer: getEffectiveGain para cada stem
+    Exporter->>Exporter: Reparte las notas entre las pistas
+    Exporter->>Mixer: getEffectiveGain para cada stem con notas
     Exporter->>Exporter: Sintesis Estereo L/R Interleaved (2 canales)
-    Exporter-->>Musician: ExportBundleResult (WAVs Estereo + MIDI)
+    Exporter-->>Musician: ExportBundleResult (WAVs Estereo + MIDI + pistas sin notas)
 ```
 
 ---
@@ -92,7 +93,7 @@ sequenceDiagram
 
 ### 4.4 Flujo de Exportacion Estereo
 1. Se invoca `StemAudioSynthesizer.exportStemsAndMidi`.
-2. Se procesan todas las pistas presentes en `mixerConsole.stems`.
+2. Las notas se reparten entre las pistas presentes en `mixerConsole.stems` ([ADR-0366](../04_adrs/0366_cada_pista_exportada_lleva_sus_notas.md)). Cada pista con notas se sintetiza. Las que no tienen no se exportan y se listan en el resultado.
 3. Para la mezcla maestra (`master_mixdown.wav`), se sintetizan los canales izquierdo y derecho intercalados en formato PCM de 16 bits a 44.1 kHz con encabezado WAV de 2 canales.
 4. Se exportan los stems individuales y el archivo Standard MIDI File.
 

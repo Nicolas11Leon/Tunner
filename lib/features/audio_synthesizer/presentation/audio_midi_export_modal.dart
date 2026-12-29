@@ -267,7 +267,7 @@ class _AudioMidiExportModalState extends State<AudioMidiExportModal> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                "Pistas aisladas de melodía, acompañamiento y metrónomo",
+                                "Un archivo por pista, con sus notas, y el clic del metrónomo",
                                 style: TextStyle(
                                   color: palette.textMutedColor,
                                   fontSize: 11,
@@ -545,6 +545,14 @@ class _AudioMidiExportModalState extends State<AudioMidiExportModal> {
                     );
                   },
                 ),
+              ),
+            ],
+            if (_bundleResult?.tracksWithoutNotes.isNotEmpty ?? false) ...[
+              const SizedBox(height: 8),
+              Text(
+                "Pistas sin notas, no exportadas: ${_bundleResult!.tracksWithoutNotes.join(', ')}.",
+                key: const Key('export_tracks_without_notes'),
+                style: TextStyle(color: palette.textColor, fontSize: 12),
               ),
             ],
           ],

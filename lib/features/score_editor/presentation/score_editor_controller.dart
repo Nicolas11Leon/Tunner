@@ -545,6 +545,7 @@ class ScoreEditorController {
         mixerConsole: mixerConsole,
         bpm: bpm,
         trackTitle: trackTitle,
+        package: activePackage,
         config: config,
         recordedTake: recordedTake,
         recordedPcmBytes: recordedTakeWavBytes,

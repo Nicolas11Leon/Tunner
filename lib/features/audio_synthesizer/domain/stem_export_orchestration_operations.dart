@@ -7,39 +7,11 @@ mixin _StemExportOrchestrationOperations {
     required int bpm,
     TempoMap? tempoMap,
   });
-  Float64List synthesizeMelodySamples({
-    required HierarchicalScore score,
-    required int bpm,
-    int sampleRate = StemAudioSynthesizer.defaultSampleRate,
-    required int totalSamples,
-    double a4Ref = 440.0,
-    ISoundFontSynthesizerService? soundFontService,
-    int? sf2Patch,
-    PolyphonicVoicePool? polyphonicPool,
-  });
   Float64List synthesizeMetronomeSamples({
     required HierarchicalScore score,
     required int bpm,
     int sampleRate = StemAudioSynthesizer.defaultSampleRate,
     required int totalSamples,
-  });
-  Float64List synthesizeAccompanimentSamples({
-    required HierarchicalScore score,
-    required int bpm,
-    int sampleRate = StemAudioSynthesizer.defaultSampleRate,
-    required int totalSamples,
-    double a4Ref = 440.0,
-    ISoundFontSynthesizerService? soundFontService,
-    int? sf2Patch,
-    PolyphonicVoicePool? polyphonicPool,
-  });
-  Float64List synthesizeTrackSamples({
-    required AudioTrack track,
-    required HierarchicalScore score,
-    required int bpm,
-    int sampleRate = StemAudioSynthesizer.defaultSampleRate,
-    required int totalSamples,
-    double a4Ref = 440.0,
   });
   Uint8List floatStereoBufferToWav({
     required Float64List leftBuffer,
@@ -55,6 +27,7 @@ mixin _StemExportOrchestrationOperations {
     required MixerConsoleEntity mixerConsole,
     required int bpm,
     required String trackTitle,
+    SongPackage? package,
     StemExportConfig config = const StemExportConfig(),
     PracticeRecordingEntity? recordedTake,
     Uint8List? recordedPcmBytes,
@@ -62,16 +35,27 @@ mixin _StemExportOrchestrationOperations {
     double a4Ref = 440.0,
     ISoundFontSynthesizerService? soundFontService,
     int? melodyPatch,
-    int? accompanimentPatch,
     PolyphonicVoicePool? polyphonicPool,
   }) {
     final files = <ExportedStemFile>[];
     final sampleRate = config.sampleRate;
 
-    final durationSeconds = calculateScoreDurationSeconds(
+    final tracks = resolveStemTrackNotes(
       score: score,
-      bpm: bpm,
+      mixerTracks: mixerConsole.stems,
+      package: package,
+      title: trackTitle,
     );
+    // Una pista con partitura propia puede durar más que la principal.
+    var durationSeconds = calculateScoreDurationSeconds(score: score, bpm: bpm);
+    for (final entry in tracks) {
+      final notes = entry.score;
+      if (notes == null) continue;
+      durationSeconds = math.max(
+        durationSeconds,
+        calculateScoreDurationSeconds(score: notes, bpm: bpm),
+      );
+    }
     final totalSamples = (durationSeconds * sampleRate).round();
     final duration = Duration(milliseconds: (durationSeconds * 1000).round());
 
@@ -83,20 +67,7 @@ mixin _StemExportOrchestrationOperations {
           )
         : null;
 
-    // 1. Sintetizar las capas individuales de audio respetando includeMelodyTrack / includeAccompanimentTrack
-    final Float64List? melodySamples = config.includeMelodyTrack
-        ? synthesizeMelodySamples(
-            score: score,
-            bpm: bpm,
-            sampleRate: sampleRate,
-            totalSamples: totalSamples,
-            a4Ref: a4Ref,
-            soundFontService: soundFontService,
-            sf2Patch: melodyPatch,
-            polyphonicPool: polyphonicPool,
-          )
-        : null;
-
+    // 1. Sintetizar cada pista con sus notas
     final Float64List? metronomeSamples = config.includeMetronomeTrack
         ? synthesizeMetronomeSamples(
             score: score,
@@ -106,53 +77,31 @@ mixin _StemExportOrchestrationOperations {
           )
         : null;
 
-    final Float64List? accompanimentSamples = config.includeAccompanimentTrack
-        ? synthesizeAccompanimentSamples(
-            score: score,
-            bpm: bpm,
-            sampleRate: sampleRate,
-            totalSamples: totalSamples,
-            a4Ref: a4Ref,
-            soundFontService: soundFontService,
-            sf2Patch: accompanimentPatch,
-            polyphonicPool: polyphonicPool,
-          )
-        : null;
-
-    // Mapeo dinámico de todas las pistas presentes en la consola del mezclador
     final Map<String, Float64List> synthesizedStems = {};
+    final tracksWithoutNotes = <String>[];
 
-    for (int i = 0; i < mixerConsole.stems.length; i++) {
-      final track = mixerConsole.stems[i];
-      if (i == 0) {
-        if (melodySamples != null) {
-          synthesizedStems[track.id] = melodySamples;
+    for (int i = 0; i < tracks.length; i++) {
+      final entry = tracks[i];
+      final included = i == 0
+          ? config.includeMelodyTrack
+          : config.includeAccompanimentTrack;
+      if (!included) continue;
+      final notes = entry.score;
+      if (notes == null) {
+        if (config.includeIndividualStems) {
+          tracksWithoutNotes.add(entry.track.title);
         }
-      } else if (i == 1) {
-        if (accompanimentSamples != null) {
-          synthesizedStems[track.id] = accompanimentSamples;
-        }
-      } else if (soundFontService != null || polyphonicPool != null) {
-        synthesizedStems[track.id] = _scoreRenderer.renderScoreSamples(
-          score: score,
-          bpm: bpm,
-          sampleRate: sampleRate,
-          totalSamples: totalSamples,
-          a4Ref: a4Ref,
-          soundFontService: soundFontService,
-          sf2Patch: melodyPatch,
-          polyphonicPool: polyphonicPool,
-        );
-      } else {
-        synthesizedStems[track.id] = synthesizeTrackSamples(
-          track: track,
-          score: score,
-          bpm: bpm,
-          sampleRate: sampleRate,
-          totalSamples: totalSamples,
-          a4Ref: a4Ref,
-        );
+        continue;
       }
+      synthesizedStems[entry.track.id] = _scoreRenderer.renderEventsSamples(
+        events: _stemEvents(entry, notes, bpm, melodyPatch),
+        totalSamples: totalSamples,
+        sampleRate: sampleRate,
+        a4Ref: a4Ref,
+        soundFontService: soundFontService,
+        sf2Patch: melodyPatch,
+        polyphonicPool: polyphonicPool,
+      );
     }
 
     // 2. Generar Master Mixdown Estéreo (2 canales) si está solicitado
@@ -163,8 +112,9 @@ mixin _StemExportOrchestrationOperations {
       final masterLeft = Float64List(mixTotalSamples);
       final masterRight = Float64List(mixTotalSamples);
 
-      for (int i = 0; i < mixerConsole.stems.length; i++) {
-        final track = mixerConsole.stems[i];
+      for (final entry in tracks) {
+        final track = entry.track;
+        final i = entry.position;
         final stemSamples = synthesizedStems[track.id];
         if (stemSamples == null) continue;
 
@@ -193,7 +143,10 @@ mixin _StemExportOrchestrationOperations {
           panR = 1.0;
         }
 
-        final stemGain = mixerConsole.getEffectiveGain(track.id);
+        // La pista única de una canción sin pistas no está en el mezclador.
+        final stemGain = track.getEffectiveGain(
+          hasAnySolo: mixerConsole.hasAnySolo,
+        );
         final effL = stemGain * panL;
         final effR = stemGain * panR;
 
@@ -252,8 +205,10 @@ mixin _StemExportOrchestrationOperations {
 
     // 3. Generar Stems individuales estéreo si está solicitado
     if (config.includeIndividualStems) {
-      for (int i = 0; i < mixerConsole.stems.length; i++) {
-        final track = mixerConsole.stems[i];
+      // Cuenta desde la última pista: su posición puede saltar un número.
+      final nextNumber = tracks.last.position + 2;
+      for (final entry in tracks) {
+        final track = entry.track;
         final stemSamples = synthesizedStems[track.id];
         if (stemSamples != null) {
           final gains = OfflineScoreWavRenderer.equalPowerPanGains(track.pan);
@@ -270,7 +225,7 @@ mixin _StemExportOrchestrationOperations {
             format: config.sampleFormat,
             enableTpdfDither: config.enableTpdfDither,
           );
-          final numStr = (i + 1).toString().padLeft(2, '0');
+          final numStr = (entry.position + 1).toString().padLeft(2, '0');
           files.add(
             ExportedStemFile(
               fileName:
@@ -292,10 +247,7 @@ mixin _StemExportOrchestrationOperations {
           format: config.sampleFormat,
           enableTpdfDither: config.enableTpdfDither,
         );
-        final numStr = (mixerConsole.stems.length + 1).toString().padLeft(
-          2,
-          '0',
-        );
+        final numStr = nextNumber.toString().padLeft(2, '0');
         files.add(
           ExportedStemFile(
             fileName: "stem_${numStr}_metronome_click.wav",
@@ -318,10 +270,7 @@ mixin _StemExportOrchestrationOperations {
           applySoftLimiter: config.sampleFormat != WavSampleFormat.ieeeFloat32,
         );
 
-        final numStr = (mixerConsole.stems.length + 2).toString().padLeft(
-          2,
-          '0',
-        );
+        final numStr = (nextNumber + 1).toString().padLeft(2, '0');
         files.add(
           ExportedStemFile(
             fileName: "stem_${numStr}_user_recorded_take.wav",
@@ -361,6 +310,40 @@ mixin _StemExportOrchestrationOperations {
       );
     }
 
-    return ExportBundleResult(files: files, createdAt: DateTime.now());
+    return ExportBundleResult(
+      files: files,
+      createdAt: DateTime.now(),
+      tracksWithoutNotes: tracksWithoutNotes,
+    );
+  }
+
+  /// Eventos de una pista: la percusión suena en el banco 128.
+  List<OfflineNoteEvent> _stemEvents(
+    StemTrackNotes entry,
+    HierarchicalScore notes,
+    int bpm,
+    int? patch,
+  ) {
+    List<OfflineNoteEvent> events({required bool percussion}) =>
+        OfflineScoreWavRenderer.extractScoreEvents(
+          score: notes.copyWith(
+            measures: [
+              for (final m in notes.measures)
+                m.copyWith(
+                  notes: [
+                    for (final n in m.notes)
+                      if ((n.isPercussion || entry.track.isPercussion) ==
+                          percussion)
+                        n,
+                  ],
+                ),
+            ],
+          ),
+          bpm: bpm,
+          patch: percussion ? 0 : patch,
+          bank: percussion ? 128 : 0,
+          transpositionSemitones: entry.transpositionSemitones,
+        );
+    return [...events(percussion: false), ...events(percussion: true)];
   }
 }

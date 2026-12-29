@@ -145,6 +145,7 @@ class OfflineScoreWavRenderer
     int bank = 0,
     double pan = 0.0,
     TempoMap? tempoMap,
+    int transpositionSemitones = 0,
   }) {
     if (score.measures.isEmpty) return const [];
     final safeBpm = bpm.clamp(20, 300);
@@ -172,9 +173,14 @@ class OfflineScoreWavRenderer
             note.noteName.isEmpty;
         if (isRest) continue;
 
-        final midiPitch = CanonicalMidiExporter.noteNameToMidiPitch(
-          note.noteName,
-        );
+        // En percusión la altura es el instrumento: no se transpone.
+        final explicitPitch = bank == 128 ? note.midiPitch : null;
+        var midiPitch =
+            explicitPitch ??
+            CanonicalMidiExporter.noteNameToMidiPitch(note.noteName);
+        if (bank != 128 && transpositionSemitones != 0) {
+          midiPitch = (midiPitch + transpositionSemitones).clamp(0, 127);
+        }
         final absStart960 =
             (currentMeasureStartTick * scale) + (note.startTick * measureScale);
         final absEnd960 = absStart960 + (note.durationTicks * measureScale);

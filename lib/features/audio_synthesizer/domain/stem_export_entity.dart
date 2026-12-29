@@ -3,6 +3,9 @@ import 'dart:typed_data';
 import '../../../core/audio/domain/canonical_wav_codec.dart';
 
 /// Configuración paramétrica para la exportación de stems y secuencias MIDI.
+///
+/// [includeMelodyTrack] es la primera pista del mezclador e
+/// [includeAccompanimentTrack], todas las demás.
 class StemExportConfig {
   final int sampleRate;
   final WavSampleFormat sampleFormat;
@@ -132,7 +135,14 @@ class ExportBundleResult {
   final List<ExportedStemFile> files;
   final DateTime createdAt;
 
-  const ExportBundleResult({required this.files, required this.createdAt});
+  /// Títulos de las pistas pedidas que no se exportaron por no tener notas.
+  final List<String> tracksWithoutNotes;
+
+  const ExportBundleResult({
+    required this.files,
+    required this.createdAt,
+    this.tracksWithoutNotes = const [],
+  });
 
   int get totalBytes => files.fold(0, (acc, f) => acc + f.sizeBytes);
 

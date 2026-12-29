@@ -250,6 +250,13 @@ class NotationEditorMcpHandlers4 {
         title: name,
         instrumentIcon: instrument,
         volume: volume,
+        // Un pentagrama con notas ya las reparte otra pista: no se le quitan.
+        scoreStaff:
+            score.measures.any(
+              (m) => m.notes.any((n) => n.staff == assignedStaff && !n.isRest),
+            )
+            ? null
+            : assignedStaff,
       ),
     );
     final updatedPkg = basePkg.copyWith(
