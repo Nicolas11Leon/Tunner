@@ -243,10 +243,24 @@ Cada uno se introdujo en una copia del motor.
 
 La prueba larga no ve el error (k) porque no produce cortes: cada etapa calcula lo que le falta a partir de lo que ya tiene, así que el sobrante se descuenta en la siguiente petición. Lo único que cambia es cuánto se lee por delante, y eso lo acota la prueba corta.
 
+### Comprobado en la app
+
+El 29 de diciembre de 2026, en Linux, con la app compilada en modo release, una pantalla virtual y un altavoz virtual que se graba. La versión nueva llevaba también los demás PR abiertos de la fase 0. Cada plato cargó un tono distinto, a 120 pulsos por minuto.
+
+| Qué se hizo en la pestaña «Consola DJ» | Con `qa` | Con este cambio |
+|---|---|---|
+| Reproducir los dos platos | Suenan 440 y 660 Hz, a 120 pulsos | Igual |
+| Tempo del plato A a +3 % | La pantalla marca +3 % y el sonido sigue a 120 | 123 a 124 pulsos; el tono sigue en 440 Hz |
+| Tempo del plato A casi al máximo (+8,8 %) | Sigue a 120 | 130 pulsos; el tono sigue en 440 Hz |
+| SYNC en el plato B, con A a +3 % | No se midió | Los dos a 124 pulsos; B sigue en 660 Hz |
+| Filtro del plato A al fondo | El tono de A desaparece | Igual |
+| Cruce hacia A y hacia B | No se midió | Solo suena ese plato |
+
 ### Lo que no se probó
 
-- **Nadie ha escuchado la mezcla en la app.** Queda para una persona.
-- No se abrió la app ni se usó una tarjeta de sonido.
+- **Nadie ha escuchado la mezcla.** Queda para una persona.
+- El bloqueo de tono, el delay y los Beat FX no se comprobaron en la app. Sus mandos solo están en la consola completa, que se abre desde el rack. Si la pestaña DJ ya está abierta y con música sonando, esa consola bloquea la app. También pasa en `qa` y queda fuera de este issue.
+- No se usó una tarjeta de sonido real.
 - Solo Linux. La biblioteca no se compiló para otras plataformas.
 
 ## 6. Arreglos
