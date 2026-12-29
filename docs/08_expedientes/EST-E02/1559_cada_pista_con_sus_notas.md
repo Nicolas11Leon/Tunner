@@ -200,9 +200,15 @@ Después de la auditoría se repitieron `audio_synthesizer`, `sheet_music`, `son
 
 `flutter analyze --fatal-infos` no da avisos. El formato no cambia nada. Ningún archivo cambiado pasa de 700 líneas.
 
-- **Comprobado en la app:** no.
+- **Comprobado en la app:** sí, en Linux, con la app compilada en modo release sobre una pantalla virtual. Se exportaron dos canciones desde «Exportar Stems & MIDI», con `qa` y con este cambio, y se midieron las notas de cada archivo en sus ocho pulsos. La versión nueva llevaba también los demás PR abiertos de la fase 0. No lo ha usado una persona.
+
+  | Canción | Con `qa` | Con este cambio |
+  |---|---|---|
+  | Canon en Re Mayor | El bajo lleva acordes de Fa sostenido mayor y Si mayor que no están en la partitura. El clave repite la melodía | El violín y la mezcla llevan las ocho notas de la partitura y ninguna más. No hay archivo de bajo ni de clave, y la ventana lo dice: «Pistas sin notas, no exportadas: Bajo Continuo / Cello, Clave / Armonía.» |
+  | MIDI con melodía, bajo, acordes y batería | Error al exportar. No se crea ningún archivo | Cada pista lleva sus notas y la mezcla las suma. La batería suena en los ocho pulsos |
+
 - **Comprobado al oído, si hay sonido:** no.
-- **Lo que no se probó:** la exportación con un banco SoundFont, el guion `check_loc_limit.py` (necesita un commit) y la CI.
+- **Lo que no se probó:** la exportación con un banco SoundFont.
 
 ### Lo que queda fuera
 
@@ -224,6 +230,6 @@ Fallos que encontró la auditoría, antes de abrir el PR:
 - [x] Se cumplen todos los puntos de «Hecho cuando».
 - [ ] CI está en verde.
 - [ ] Una persona lo usó en la app.
-- [ ] Los textos nuevos están en español e inglés.
+- [x] Los textos nuevos están en español e inglés (tabla «Textos nuevos»). La app muestra el español hasta EST-030.
 - [x] No queda ninguna pieza terminada sin conectar.
 - [x] Los documentos relacionados están actualizados.
