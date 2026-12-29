@@ -9,12 +9,20 @@ import 'package:tunner/core/file_system/data/studio_workspace_file_system_servic
 import 'import_graph/architecture_debt_allowlist.dart';
 import 'import_graph/import_graph_analyzer.dart';
 
-/// Argumentos propios de cada `name(...)` que aparece en [source].
+/// Argumentos propios de cada `name(...)` o `name.otro(...)` en [source].
 ///
 /// Deja fuera lo que va entre paréntesis dentro de ellos: el registrador que
 /// recibe un servicio anidado no cuenta como recibido por el de fuera.
-Iterable<String> _argumentsOf(String name, String source) sync* {
-  for (final call in RegExp('(?<![\\w.])$name\\(').allMatches(source)) {
+///
+/// [named] son los constructores con nombre; así `name.metodoEstatico(` no
+/// cuenta como una construcción.
+Iterable<String> _argumentsOf(
+  String name,
+  String source, [
+  Set<String> named = const <String>{},
+]) sync* {
+  final suffix = named.isEmpty ? '' : '(?:\\.(?:${named.join('|')}))?';
+  for (final call in RegExp('(?<![\\w.])$name$suffix\\(').allMatches(source)) {
     final own = StringBuffer();
     var depth = 1;
     for (var i = call.end; i < source.length && depth > 0; i++) {
@@ -163,61 +171,78 @@ void main() {
       },
     );
 
-    test('ARCH-07: App composition roots do not read logger singletons', () {
-      final appDir = Directory('lib/app');
-      final singletonLoggerPattern = RegExp(
-        r'Studio(?:Debug|Stderr)Logger\.instance',
-      );
+    test('ARCH-07: Only main.dart reads the global logger', () {
+      final globalLogger = RegExp(r'\bStudioDebugLogger\s*\.\s*instance\b');
+      final stderrLogger = RegExp(r'\bStudioStderrLogger\s*\.\s*instance\b');
+      const allowed = {
+        'lib/main.dart',
+        'lib/core/logging/infrastructure/studio_debug_logger.dart',
+      };
       final offenders = <String>[];
 
-      for (final file in listDartFiles(appDir)) {
-        if (singletonLoggerPattern.hasMatch(file.readAsStringSync())) {
-          offenders.add(file.path.replaceAll('\\', '/'));
+      for (final file in listDartFiles(Directory('lib'))) {
+        final path = file.path.replaceAll('\\', '/');
+        final source = file.readAsStringSync();
+        if ((!allowed.contains(path) && globalLogger.hasMatch(source)) ||
+            (path.startsWith('lib/app/') && stderrLogger.hasMatch(source))) {
+          offenders.add(path);
         }
       }
 
       expect(
         offenders,
         isEmpty,
-        reason: 'Application composition must inject its logger: $offenders',
+        reason: 'These files must use an injected logger: $offenders',
       );
     });
 
-    test('ARCH-07: The GUI root gives its logger to every audio service', () {
-      final declaresLogger = RegExp(r'IStudioLogger\??\s+logger\b');
-      final root = File(
-        'lib/app/studio_composition_root.dart',
-      ).readAsStringSync();
-      final built = <String>{};
-      final forgotten = <String>{};
+    test('ARCH-07: Composition roots give their logger to every service', () {
+      // Formas en que un constructor declara que acepta un registrador.
+      final declaresLogger = RegExp(
+        r'(?:IStudioLogger\??\s+|\bsuper\.|\bthis\.)logger\b',
+      );
+      const roots = {
+        'StudioCompositionRoot': 'lib/app/studio_composition_root.dart',
+        'HeadlessCompositionRoot': 'lib/app/headless_composition_root.dart',
+      };
 
-      for (final file in [
-        ...listDartFiles(Directory('lib/core/audio')),
-        ...listDartFiles(Directory('lib/features/audio_synthesizer')),
-      ]) {
+      // Constructores con nombre de cada clase que acepta un registrador.
+      final accepting = <String, Set<String>>{};
+      for (final file in listDartFiles(Directory('lib'))) {
         final source = file.readAsStringSync();
         for (final match in RegExp(r'\bclass (\w+)').allMatches(source)) {
           final name = match.group(1)!;
-          if (!_argumentsOf(name, source).any(declaresLogger.hasMatch)) {
-            continue;
+          final named = RegExp(
+            '^\\s*(?:const\\s+|factory\\s+)?$name\\.(\\w+)\\(',
+            multiLine: true,
+          ).allMatches(source).map((m) => m.group(1)!).toSet();
+          if (_argumentsOf(name, source, named).any(declaresLogger.hasMatch)) {
+            accepting[name] = named;
           }
-          for (final arguments in _argumentsOf(name, root)) {
+        }
+      }
+      // Los propios roots aparecen en su archivo como declaración, no como uso.
+      roots.keys.forEach(accepting.remove);
+
+      for (final path in roots.values) {
+        final root = File(path).readAsStringSync();
+        final built = <String>{};
+        final forgotten = <String>{};
+        for (final MapEntry(key: name, value: named) in accepting.entries) {
+          for (final arguments in _argumentsOf(name, root, named)) {
             built.add(name);
             if (!arguments.contains('logger:')) forgotten.add(name);
           }
         }
-      }
 
-      // Evita que la prueba pase por no encontrar ninguno.
-      expect(
-        built,
-        containsAll(['NativeStudioAudioEngine', 'StudioAudioInputEngine']),
-      );
-      expect(
-        forgotten,
-        isEmpty,
-        reason: 'Audio services built without the injected logger: $forgotten',
-      );
+        // Evita que la prueba pase por no encontrar ninguno.
+        expect(built, isNotEmpty, reason: 'No service found in $path');
+        expect(
+          forgotten,
+          isEmpty,
+          reason: '$path builds services without its logger: $forgotten',
+        );
+      }
     });
 
     test(

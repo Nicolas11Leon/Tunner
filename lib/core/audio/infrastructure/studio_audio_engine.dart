@@ -1,3 +1,4 @@
+import '../../logging/domain/i_studio_logger.dart';
 import '../domain/i_studio_audio_channel.dart';
 import '../domain/i_studio_audio_engine.dart';
 import 'studio_audio_channel.dart';
@@ -6,10 +7,14 @@ import 'studio_audio_channel.dart';
 /// Administra un pool unificado de canales de audio nativos con asignación bajo demanda.
 class StudioAudioEngine implements IStudioAudioEngine {
   /// Crea una instancia aislada del motor de salida de audio.
-  StudioAudioEngine();
+  StudioAudioEngine({IStudioLogger logger = const NoOpStudioLogger()})
+    : _logger = logger;
 
   /// Alias explícito para entornos de prueba e inyección aislada.
-  StudioAudioEngine.isolated();
+  StudioAudioEngine.isolated({IStudioLogger logger = const NoOpStudioLogger()})
+    : _logger = logger;
+
+  final IStudioLogger _logger;
 
   final Map<String, StudioAudioChannel> _channels = {};
 
@@ -20,7 +25,7 @@ class StudioAudioEngine implements IStudioAudioEngine {
     if (existing != null && !existing.isDisposed) {
       return existing;
     }
-    final fresh = StudioAudioChannel(channelId: normalizedId);
+    final fresh = StudioAudioChannel(channelId: normalizedId, logger: _logger);
     _channels[normalizedId] = fresh;
     return fresh;
   }

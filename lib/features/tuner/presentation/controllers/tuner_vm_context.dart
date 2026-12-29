@@ -416,6 +416,7 @@ class TunerVmContext {
       onAutoSave: () => onAutoSave?.call() ?? Future<void>.value(),
       recordingPathProvider: recordingPathProvider,
       heavyComputeRunner: this.heavyComputeRunner,
+      logger: this.logger,
     );
     scoreEditorController = ScoreEditorController(
       audioSynthesizer: audioSynthesizer,

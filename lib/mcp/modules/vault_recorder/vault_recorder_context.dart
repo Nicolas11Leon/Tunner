@@ -2,6 +2,7 @@ import '../../../features/media_vault/data/universal_media_io_service.dart';
 import '../../../features/media_vault/domain/i_media_io_port.dart';
 import '../../../features/media_vault/domain/media_asset_entity.dart';
 import '../../../features/media_vault/domain/media_synergy_target.dart';
+import '../../../features/universal_importer/data/universal_score_importer_service.dart';
 import '../../../features/practice_recorder/domain/multitrack_session_entity.dart';
 import '../../../features/practice_recorder/domain/practice_recording_entity.dart';
 import '../../../features/practice_recorder/domain/spectral_comparator_service.dart';
@@ -18,10 +19,18 @@ class VaultRecorderMcpContext {
 
   VaultRecorderMcpContext(
     this.facade, {
-    this.mediaIoService = const UniversalMediaIoService(),
+    IMediaIoService? mediaIoService,
     this.spectralComparator = const SpectralComparatorService(),
     MultiTrackSessionEntity? initialSession,
-  }) : session =
+  }) : mediaIoService =
+           mediaIoService ??
+           UniversalMediaIoService(
+             scoreImporter: UniversalScoreImporterService(
+               logger: facade.logger,
+             ),
+             logger: facade.logger,
+           ),
+       session =
            initialSession ??
            MultiTrackSessionEntity(
              id: 'headless_session_1',

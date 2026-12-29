@@ -158,7 +158,7 @@ class HeadlessCompositionRoot {
         );
 
     final ownsBridge = nativeDspBridge == null;
-    final dspBridge = nativeDspBridge ?? NativeDspFfiBridge();
+    final dspBridge = nativeDspBridge ?? NativeDspFfiBridge(logger: logger);
     final dspChain = StudioMasterDspChain(bridge: dspBridge);
 
     final outEngine = audioEngine ?? MemoryStudioAudioEngine();
