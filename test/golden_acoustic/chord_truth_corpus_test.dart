@@ -96,13 +96,16 @@ Future<void> _waitFor(
   bool Function() condition, {
   // El isolate comparte CPU con otros tests y puede tardar al arrancar en CI.
   Duration timeout = const Duration(seconds: 15),
+  Duration interval = const Duration(milliseconds: 10),
+  void Function()? whileWaiting,
 }) async {
   final deadline = DateTime.now().add(timeout);
   while (!condition()) {
     if (DateTime.now().isAfter(deadline)) {
       fail('Condition not met within $timeout');
     }
-    await Future<void>.delayed(const Duration(milliseconds: 10));
+    whileWaiting?.call();
+    await Future<void>.delayed(interval);
   }
 }
 
@@ -129,22 +132,36 @@ void main() {
           vm.setChordRecognitionActive(true);
           await vm.toggleRecording();
 
-          // Emit 6144 samples (6 blocks of 1024) of C major at 48000 Hz.
+          // Una sola señal de 15 s, lo que dura el plazo de _waitFor: sin
+          // trozos repetidos que metan cortes de fase.
           final cMajor48k = generator.generatePolyphonicChord(
             midiNotes: const [60, 64, 67],
             sampleRate: 48000,
-            sampleCount: 6144,
+            sampleCount: 15 * 48000,
             harmonicWeights: const [1.0, 0.35, 0.15],
           );
-          engine.emitSamples(cMajor48k);
 
-          // El primer análisis de una ventana parcial puede reconocer una
-          // triada provisional. Esperar el resultado esperado evita afirmar
-          // antes de que el worker procese la señal completa.
+          // El acorde suena hasta que se reconoce, como ante un micrófono: el
+          // detector descarta a propósito los bloques atrasados. El primer
+          // análisis puede dar una triada provisional, así que se espera el
+          // resultado esperado.
+          var sent = 0;
           await _waitFor(
             () =>
                 vm.recognizedChord.symbol == 'C' &&
                 vm.recognizedChord.quality == ChordQuality.major,
+            // Un bloque de 1024 muestras dura 21,33 ms a 48 kHz. Timer solo
+            // cuenta milisegundos enteros: 22 nunca va más rápido que el sonido.
+            interval: const Duration(milliseconds: 22),
+            whileWaiting: () {
+              // Con otro intervalo o plazo la señal podría acabarse antes: se
+              // deja de enviar y la espera falla con su propio mensaje.
+              if (sent + 1024 > cMajor48k.length) return;
+              engine.emitSamples(
+                Float64List.sublistView(cMajor48k, sent, sent + 1024),
+              );
+              sent += 1024;
+            },
           );
 
           expect(vm.recognizedChord.symbol, equals('C'));

@@ -90,6 +90,18 @@ class _InMemoryDiskFileSystemRepo implements StudioFileSystemRepository {
   Future<bool> openInSystemExplorer(String relativePath) async => false;
 }
 
+// Espera a lo que se comprueba, no un tiempo fijo: la mezcla se calcula en otro
+// hilo y tarda más con el equipo ocupado. El plazo solo evita colgarse.
+Future<void> _waitUntil(bool Function() condition, String expected) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 15));
+  while (!condition()) {
+    if (DateTime.now().isAfter(deadline)) {
+      fail('No llegó en 15 s: $expected');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+}
+
 void main() {
   test(
     'US-5.3: InMemoryMediaVaultRepository puebla rawBytes y pcmSamples reales en las 4 semillas',
@@ -141,33 +153,48 @@ void main() {
       final house = vm.allAssets.firstWhere((a) => a.id == 'seed_house_groove');
       final trackId = vm.timeline.tracks.first.trackId;
       vm.dropAssetOnTrack(asset: house, trackId: trackId, dropMs: 0);
+      // La reproducción es en bucle y relanza el audio en cada vuelta. Con 64 s
+      // de línea de tiempo, más que todas las esperas juntas, no hay vueltas.
+      vm.dropAssetOnTrack(asset: house, trackId: trackId, dropMs: 60000);
 
       vm.togglePlayback();
-      await Future<void>.delayed(const Duration(milliseconds: 250));
+      await _waitUntil(() => synth.playedWavs.isNotEmpty, 'el clip 1');
       expect(vm.isPlaying, isTrue);
       expect(synth.playedWavs.length, 1);
       expect(synth.playedWavs.first.length, greaterThan(44));
 
       // Mute en vivo detiene el motor y evita relanzar si no hay pistas audibles
+      // Una parada es del relanzamiento; la segunda, de haber visto que no
+      // queda pista audible: ya decidió no reproducir.
+      final stopsBeforeMute = engine.stopAllCalls;
       vm.toggleTrackMute(trackId);
-      await Future<void>.delayed(const Duration(milliseconds: 250));
-      expect(engine.stopAllCalls, greaterThanOrEqualTo(1));
+      await _waitUntil(
+        () => engine.stopAllCalls >= stopsBeforeMute + 2,
+        'la segunda parada tras silenciar',
+      );
       expect(synth.playedWavs.length, 1);
 
-      // Desmutear en vivo relanza inmediatamente el audio
+      // Desmutear en vivo relanza inmediatamente el audio. Cada toque pide una
+      // parada en el acto, y solo una.
+      final stopsBeforeUnmute = engine.stopAllCalls;
       vm.toggleTrackMute(trackId);
-      await Future<void>.delayed(const Duration(milliseconds: 250));
+      expect(engine.stopAllCalls, stopsBeforeUnmute + 1);
+      await _waitUntil(() => synth.playedWavs.length >= 2, 'el clip 2');
       expect(synth.playedWavs.length, 2);
 
       // Solo en vivo también relanza audio
+      final stopsBeforeSolo = engine.stopAllCalls;
       vm.toggleTrackSolo(trackId);
-      await Future<void>.delayed(const Duration(milliseconds: 250));
+      expect(engine.stopAllCalls, stopsBeforeSolo + 1);
+      await _waitUntil(() => synth.playedWavs.length >= 3, 'el clip 3');
       expect(synth.playedWavs.length, 3);
 
       vm.stopPlayback();
       expect(vm.isPlaying, isFalse);
       expect(vm.playheadMs, 0);
       expect(engine.stopAllCalls, greaterThanOrEqualTo(3));
+      await pumpEventQueue();
+      expect(synth.playedWavs.length, 3);
 
       vm.dispose();
     },
@@ -202,7 +229,12 @@ void main() {
           waveformPeaks: codec.extractPeaks(samples),
         ),
       );
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await _waitUntil(
+        () => fs.files.containsKey(
+          MediaVaultViewModel.catalogStorageRelativePath,
+        ),
+        'el archivo del catálogo',
+      );
       expect(
         fs.files.containsKey(MediaVaultViewModel.catalogStorageRelativePath),
         isTrue,
@@ -214,7 +246,7 @@ void main() {
         fileSystemRepository: fs,
         runInIsolate: false,
       );
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await _waitUntil(() => vm2.allAssets.isNotEmpty, 'el activo restaurado');
       expect(vm2.allAssets.length, 1);
       expect(vm2.allAssets.first.id, 'custom_take_1');
       expect(vm2.allAssets.first.rawBytes, isNotNull);
